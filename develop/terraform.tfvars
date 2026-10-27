@@ -1,5 +1,75 @@
-# Valores de variables para el ambiente develop
-# Define aqui las variables que cambian por ambiente.
-# Ejemplo:
-# environment = "develop"
-# region      = "us-east-1"
+# ===========================================================================
+# env 'develop' -> cuenta 147 (647096294147). Stack en trunk/.
+# ===========================================================================
+environment          = "develop"
+region               = "us-east-1"
+account_id           = "647096294147"
+app_id               = "29197"
+cost_string          = "1850.CO.600.402014"
+permissions_boundary = "BUPolicyForBoundaryDTO"
+project              = "rcncr-ws5"
+enable_create_role   = true
+
+# --- Tablas DynamoDB (NO se crean con Terraform; solo se dan permisos) ---
+# reconocer_master: en FULL la Step Function la crea con el S3 Import, una por
+# corrida: <prefijo><run_id> (ej. reconocer_master_20261022T053000Z_FULL).
+dynamodb_reconocer_master_prefix = "reconocer_master_"
+# Metadata & Control (puntero a la tabla vigente): la crea otro proceso. No puede
+# empezar por el prefijo de arriba (la Step Function borra tablas con ese prefijo).
+dynamodb_metadata_control_table = "reconocer_metadata_control"
+
+# Lambda RecMicroservicios existente: conecta la ruta del API Ext y permite que
+# su rol publique en la cola de facturacion. Vacio = sin ruta Ext ni permiso.
+recmicroservicios_function_name = ""
+
+# --- Transversales ---
+# CMK que cifra S3/SQS/logs. Vacio = cifrado administrado por AWS (SSE-S3 / SSE-SQS).
+kms_key_arn = ""
+
+# Glue, Step Function, Validation y Redshift llaman a S3 desde la red de AWS: se
+# desactiva la regla de IPs de origen de eits-tf-aws-s3 en nuestros buckets.
+# (El tag eec:SourceIPException en los roles lo niega una SCP: build 74279.)
+s3_disable_source_ip_check = true
+s3_source_ip_exception     = false
+
+# --- Lambdas ---
+# Se crean con un paquete placeholder; el codigo real lo publica el pipeline de
+# cada repo de codigo (update-function-code). Defaults en trunk/lambda.tf:
+#   authorizer    python3.13  handler.lambda_handler
+#   reclineacloud java21      com.experian.reconocer.linea.Handler::handleRequest  (CONFIRMAR)
+#   validation    python3.13  handler.lambda_handler
+# runtime y handler deben coincidir con el codigo real. Solo definir lo que cambie:
+# lambdas = {
+#   reclineacloud = { handler = "<paquete.Clase>::handleRequest" }
+# }
+enable_lambdas = true
+
+# null = fuera de VPC.
+# lambda_vpc_config = { security_group_ids = ["sg-..."], subnet_ids = ["subnet-...", "subnet-..."] }
+
+# Bucket de salida de PDFs de RecLineaCloud (modo pdf_s3). Vacio = sin permiso.
+reclinea_output_bucket = ""
+
+# --- Facturacion (consumidor en otra cuenta) ---
+# PENDIENTE: ARN del rol de la Lambda de facturacion en la otra cuenta. Vacio =
+# la cola se crea pero nadie de afuera la puede consumir todavia.
+facturacion_consumer_principal_arns = []
+
+# --- Triggers_reconocer ---
+# El rol redshift-unload se crea siempre; asociarlo al namespace del Redshift
+# Reconocer (8eac1c32-7d63-4570-9906-334aa9903dc5) fuera de este repo.
+# Rol del Redshift Bureau (cuenta Procesos Batch 651706752126) que hace el COPY.
+# Lo crea el repo de infraestructura de la cuenta Batch CON ESTE NOMBRE y lo
+# asocia al cluster Bureau. Aqui se crea redshift-copy-xacct confiando solo en
+# ese rol (funciona aunque todavia no exista).
+redshift_bureau_role_arn = "arn:aws:iam::651706752126:role/BURoleFor-dev-651706752126-rcncr-ws5-redshift-bureau-copy"
+
+# --- Novedades (CTL final y reenvio a la cuenta Batch) ---
+# El UNLOAD escribe <novedades_prefix><run_id>/data/<tabla>/ y al final
+# <novedades_prefix><run_id>/<ctl_final_name>, que dispara los dos flujos.
+novedades_prefix = "nov/"
+ctl_final_name   = "7_tablas_finish.json"
+# Cuenta Batch: recibe el mismo aviso en su EventBridge. Su bus debe permitir
+# events:PutEvents desde esta cuenta (resource policy en la cuenta Batch).
+batch_account_id     = "651706752126"
+batch_event_bus_name = "default"
