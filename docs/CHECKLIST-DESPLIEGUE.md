@@ -64,50 +64,50 @@ Para actualizar despues de un build:
 | 5 | Step Function Update RecMaster | `-upd-recmaster-sfn` (FULL = S3 Import, DELTA = Glue) | `stepfunctions.tf` | 🟡 (2) | ⏳ | ⏳ | ⏳ |
 | 6 | Glue RecMas_Transform_and_Upload | Job `-recmas-transform-upload` + database `-recmaster-glue` | `glue.tf` | ✅ | ⏳ | ⏳ | ⏳ |
 | 7 | Lambda Validation | `-validation-lambda` (python3.13) | `lambda.tf` | ✅ | ⏳ | ⏳ | ⏳ |
-| 8 | Lambda RecLineaCloud | `-reclineacloud-lambda` (java21) | `lambda.tf` | 🟡 (3) | ⏳ | ⏳ | ⏳ |
+| 8 | Lambda RecLineaCloud | `-reclineacloud-lambda` (python3.13) | `lambda.tf` | 🟡 (3) | ⏳ | ⏳ | ⏳ |
 | 9 | Lambda Authorizer | `-authorizer-lambda` (python3.13) | `lambda.tf` | ✅ | ⏳ | ⏳ | ⏳ |
 | 10 | API Int (Portal) | API PRIVATE, `GET /v1/sujetos/{tipo}/{numero}/reporte/{perfil}` | `apigateway.tf` | ✅ | ⏳ | ⏳ | ⏳ |
 | 11 | API Ext (Apigee) | `POST /v1/microservicios/{operacion}` + authorizer Okta | `apigateway.tf` | ⏳ (4) | ⏳ | ⏳ | ⏳ |
 | 12 | SQS Facturacion | `-facturacion.fifo` + DLQ | `sqs.tf` | ✅ | ⏳ | ⏳ | ⏳ |
-| 12b | Lambda Facturacion | `-facturacion-lambda` (python3.13), la dispara la cola (1 mensaje por vez) | `lambda.tf`, `iam-lambda-facturacion.tf` | ⏳ (5) | ⏳ | ⏳ | ⏳ |
+| 12b | Lambda Facturacion | `-facturacion-lambda` (python3.13), la dispara la cola (1 mensaje por vez) | `lambda.tf`, `iam-lambda-facturacion.tf` | 🟡 (5) | ⏳ | ⏳ | ⏳ |
 | 13 | Rol UNLOAD Redshift Reconocer | `-redshift-unload` | `iam-redshift.tf` | 🟡 (6) | ⏳ | ⏳ | ⏳ |
 | 14 | Rol COPY Redshift Bureau | `-redshift-copy-xacct` (role chaining) | `iam-redshift.tf` | 🟡 (7) | ⏳ | ⏳ | ⏳ |
 | 15 | Rol CloudWatch del API | `-apigw-cloudwatch` (uno por cuenta) | `iam-apigw-cloudwatch.tf` | ✅ | ⏳ | ⏳ | ⏳ |
-| 16 | Lotes: bucket RecMasterLotes | `-recmasterlotes-s3`: `input/`, `plantillas/`, `output_raw/`, `output_zip/` (30 dias) | `lotes.tf` | ⏳ (8) | ⏳ | ⏳ | ⏳ |
-| 17 | Lotes: EventBridge | `-lotes-event`: `.csv`/`.txt` nuevo en `input/<batch_id>/` → SFN Lotes | `lotes.tf` | ⏳ (8) | ⏳ | ⏳ | ⏳ |
-| 18 | Lotes: SFN Lotes | `-lotes-sfn`: Parseo → RecLineaCloud por registro (5 a la vez, 10 % tolerado) → Consolidar; estado en Metadata & Control | `lotes.tf`, `iam-lotes.tf` | ⏳ (8) | ⏳ | ⏳ | ⏳ |
-| 19 | Lotes: Lambda Parseo | `-parseo-lambda` (python3.13) | `lambda.tf`, `iam-lotes.tf` | ⏳ (8) | ⏳ | ⏳ | ⏳ |
-| 20 | Lotes: Lambda Consolidar | `-consolidar-lambda` (python3.13) | `lambda.tf`, `iam-lotes.tf` | ⏳ (8) | ⏳ | ⏳ | ⏳ |
+| 16 | Lotes: bucket RecMasterLotes | `-recmasterlotes-s3`: `input/`, `plantillas/`, `output_raw/`, `output_zip/` (30 dias) | `lotes.tf` | ✅ | ⏳ | ⏳ | ⏳ |
+| 17 | Lotes: EventBridge | `-lotes-event`: `.csv`/`.txt` nuevo en `input/<batch_id>/` → SFN Lotes | `lotes.tf` | ✅ | ⏳ | ⏳ | ⏳ |
+| 18 | Lotes: SFN Lotes | `-lotes-sfn`: Parseo → RecLineaCloud por registro (5 a la vez, 10 % tolerado) → Consolidar; estado en Metadata & Control | `lotes.tf`, `iam-lotes.tf` | 🟡 (8) | ⏳ | ⏳ | ⏳ |
+| 19 | Lotes: Lambda Parseo | `-parseo-lambda` (python3.13) | `lambda.tf`, `iam-lotes.tf` | ✅ | ⏳ | ⏳ | ⏳ |
+| 20 | Lotes: Lambda Consolidar | `-consolidar-lambda` (python3.13) | `lambda.tf`, `iam-lotes.tf` | ✅ | ⏳ | ⏳ | ⏳ |
 | 20b | Lotes: rol del Portal (on-premise) | `-portal-lotes`: sube a `input/`, lee el estado, descarga `output_zip/` | `iam-lotes.tf` | ⏳ (11) | ⏳ | ⏳ | ⏳ |
 | 21 | RecLineaCloud → Validacion de identidad Cloud (otra cuenta) | Permiso `sts:AssumeRole` al rol cross-account de esa cuenta | `iam-lambda-reclineacloud.tf` | ⏳ (9) | ⏳ | ⏳ | ⏳ |
-| 22 | CMK de KMS propia (S3, SQS, logs, Lambdas, tablas del Import) | `alias/<prefijo>-recmaster-kms` con `eits-tf-aws-kms` 1.10.5 | `kms.tf` | ⏳ (10) | ⏳ | ⏳ | ⏳ |
+| 22 | CMK de KMS propia (S3, SQS, logs, Lambdas, tablas del Import) | `alias/<prefijo>-recmaster-kms` con `eits-tf-aws-kms` 1.10.5 | `kms.tf` | ✅ (10) | ⏳ | ⏳ | ⏳ |
 
 Notas DEV:
 1. La cuenta Batch debe permitir en su bus `default` que la 147 le envie
    eventos (`events:PutEvents`). Va en el repo de la cuenta Batch.
 2. El FULL aun no se ha probado. Falta que CE confirme que el permissions
    boundary deja crear, etiquetar y borrar las tablas `reconocer_master_*`.
-3. Falta confirmar el handler real y como se despliega el codigo Java
-   (DevSecOps).
+3. Paso de Java a Python (2026-10-28), pendiente de desplegar. Handler
+   `handler.lambda_handler`, 2048 MB.
 4. Se activa cuando se defina `recmicroservicios_function_name`. Al activarlo se
    crea tambien el authorizer.
-5. En la rama, pendiente de desplegar. Falta la URL del API de facturacion
+5. Desplegada. Falta la URL del API de facturacion
    electronica (`facturacion_api_url`) y saber si ese API usa autenticacion IAM
    (`facturacion_api_execute_arn`). La Lambda se crea igual sin esos datos.
 6. Falta asociar el rol al namespace del Redshift Reconocer.
 7. Falta crear el rol de Bureau en la cuenta Batch. Cuando exista, la confianza
    se cambia al ARN exacto del rol (se quita el aviso Wiz IAM-146).
-8. Flujo de Lotes: en la rama, pendiente de desplegar. Contratos en
+8. Flujo de Lotes desplegado. Contratos en
    [SOLICITUD, seccion 3.6](SOLICITUD-REPOS-DESARROLLO.md#36-flujo-de-lotes).
-   Requiere que Metadata & Control tenga llave `pk` + `sk` (texto).
-9. En la rama (opcional). Falta el ARN del rol cross-account
+   La SFN Lotes funciona cuando Metadata & Control exista con llave `pk` + `sk`
+   (texto) y el codigo de Parseo, Consolidar y RecLineaCloud (`pdf_s3`) este
+   publicado.
+9. Opcional, no creado aun. Falta el ARN del rol cross-account
    (`validacion_identidad_role_arn`). Esa cuenta debe confiar en
    `BURoleFor-<prefijo>-lmbd-reclineacloud`.
-10. En la rama (`create_kms_key = true`). Al desplegar, S3, SQS, logs y
-    Lambdas pasan a la CMK (cambio en sitio; los objetos ya guardados quedan
-    con su cifrado anterior). Riesgos: que el rol de Jenkins no pueda crear la
-    llave, o que no exista `BUAdministratorAccessRole` (la libreria la pone
-    como administradora).
+10. Desplegada: llave `ed5cee79-ab9e-48de-9953-57126ace5b2f`. S3, SQS, logs,
+    Lambdas y la SFN Update usan la CMK (los objetos ya guardados quedan con su
+    cifrado anterior).
 11. Opcional: se crea cuando Operacion entregue la identidad AWS del Portal
     (`lotes_portal_principal_arns`).
 
@@ -134,7 +134,7 @@ La IaC crea las Lambdas con un placeholder. El codigo real lo publica cada repo.
 
 | Repo | Componente | Ticket | DEV | QA | DEMO | PDN |
 |---|---|---|---|---|---|---|
-| `A_RCNCR_LN_RCLNCLD` | RecLineaCloud (Java) | RITM5307356 | ⛔ (a) | ⏳ | ⏳ | ⏳ |
+| `A_RCNCR_LN_RCLNCLD` | RecLineaCloud (Python) | RITM5307356 | ⏳ (a) | ⏳ | ⏳ | ⏳ |
 | `A_RCNCR_LN_ATHRZR` | Lambda Authorizer (Python) | RITM5307364 | ⏳ | ⏳ | ⏳ | ⏳ |
 | `A_RCNCR_LN_VLDTN` | Validation (Python) | RITM5307368 | ⏳ | ⏳ | ⏳ | ⏳ |
 | `A_RCNCR_LN_RCMS_TRNSFRM` | Glue (script en `glue-scripts/`) | RITM5307372 | ⏳ | ⏳ | ⏳ | ⏳ |
@@ -142,7 +142,7 @@ La IaC crea las Lambdas con un placeholder. El codigo real lo publica cada repo.
 | Por pedir | Lambdas Lotes Parseo y Consolidar (Python) | — | ⏳ | ⏳ | ⏳ | ⏳ |
 | UNLOAD Redshift Reconocer | SQL del UNLOAD y `7_tablas_finish.json` ([guia](GUIA-UNLOAD-Y-CARGA.md)) | — | ⏳ | ⏳ | ⏳ | ⏳ |
 
-(a) DevSecOps no tiene plantilla LAMBDA-JAVA. Esperando su respuesta.
+(a) El repo ya se corrigio a Python (antes LAMBDA-JAVA).
 
 ---
 
@@ -163,7 +163,9 @@ La IaC crea las Lambdas con un placeholder. El codigo real lo publica cada repo.
 | 11 | Validar con desarrollo el contrato de la Validation ([seccion 3.3](SOLICITUD-REPOS-DESARROLLO.md#33-a_rcncr_ln_vldtn--validation-python)) | Desarrollo | ⏳ | ⏳ | ⏳ | ⏳ |
 | 12 | Re-ejecutar el build y ver "No changes" (confirma que la IaC quedo estable) | IaC | ⏳ | ⏳ | ⏳ | ⏳ |
 | 13 | CMK de KMS: ver fila 22 de la seccion 3 | IaC | ➖ | ➖ | ➖ | ➖ |
-| 14 | Opcional: SnapStart para RecLineaCloud (la libreria aun no lo soporta) | IaC | ⏳ | ⏳ | ⏳ | ⏳ |
+| 14 | SnapStart para RecLineaCloud: no aplica, ya no es Java | IaC | ➖ | ➖ | ➖ | ➖ |
+| 15 | AppID: corregir Sonar y Checkmarx de los repos (tickets 1 a 5) de 29197 (Procesos Especiales Batch) a 8519 (Reconocer Linea) | DevSecOps | ⏳ | ⏳ | ⏳ | ⏳ |
+| 16 | AppID en `.jenkins.yml` de este repo: `application` y proyecto Sonar `29197_Procesos-Especiales-Batch-AWS` siguen en 29197. Se cambia cuando DevSecOps confirme el proyecto Sonar del 8519 | DevSecOps | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ---
 
@@ -196,6 +198,8 @@ Solo se referencian. No llevan marca por ambiente.
 | 2026-10-28 | por confirmar | SLCOPRBA-1526 | ✅ | Correccion del deployment del API (`yyhd67`); authorizer retirado del API Int |
 | 2026-10-28 | por confirmar | SLCOPRBA-1526 | ✅ | Lambda de Facturacion y su disparo desde la cola (ya estaban en AWS al correr el 75086) |
 | 2026-10-28 | 75086 | SLCOPRBA-1526 | ❌ parcial | Plan 36 add / 24 change / 0 destroy. Creados: CMK, bucket RecMasterLotes, SFN Lotes, Lambdas Parseo y Consolidar, roles; S3, SQS, logs y Lambdas pasan a la CMK. Fallaron: regla EventBridge de Lotes (patron muy complejo) y la SFN Update (campo `SSESpecification`). Ademas los ARN de Parseo/Consolidar en IAM no coincidian con el nombre real. Corregido en la rama |
+| 2026-10-28 | 75087 | SLCOPRBA-1526 | ❌ sin cambios | Plan correcto (2 add, 5 change, 0 destroy) pero fallo en el `plan` por el agente de Jenkins: una lectura quedo colgada 15 min y AWS rechazo la siguiente por `RequestTimeTooSkewed`. No se aplico nada; se relanza el build sin cambios |
+| 2026-10-28 | por confirmar (relanzamiento del 75087) | SLCOPRBA-1526 | ✅ | Plan 2 add, 5 change, 0 destroy. Creados: regla EventBridge `-lotes-event` y su destino a la SFN Lotes. Actualizados: SFN Lotes (ARN correctos de Parseo/Consolidar), SFN Update (`SseSpecification` con la CMK) y las policies de Parseo, Consolidar y SFN Lotes. Wiz: PASSED_BY_POLICY. **CMK, Lotes y Facturacion desplegados en DEV** |
 
 ### QA
 
