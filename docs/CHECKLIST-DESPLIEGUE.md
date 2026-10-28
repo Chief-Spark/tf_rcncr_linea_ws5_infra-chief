@@ -73,6 +73,14 @@ Para actualizar despues de un build:
 | 13 | Rol UNLOAD Redshift Reconocer | `-redshift-unload` | `iam-redshift.tf` | 🟡 (6) | ⏳ | ⏳ | ⏳ |
 | 14 | Rol COPY Redshift Bureau | `-redshift-copy-xacct` (role chaining) | `iam-redshift.tf` | 🟡 (7) | ⏳ | ⏳ | ⏳ |
 | 15 | Rol CloudWatch del API | `-apigw-cloudwatch` (uno por cuenta) | `iam-apigw-cloudwatch.tf` | ✅ | ⏳ | ⏳ | ⏳ |
+| 16 | Lotes: bucket RecMasterLotes | `-recmasterlotes-s3`: `input/`, `plantillas/`, `output_raw/`, `output_zip/` (30 dias) | `lotes.tf` | ⏳ (8) | ⏳ | ⏳ | ⏳ |
+| 17 | Lotes: EventBridge | `-lotes-event`: `.csv`/`.txt` nuevo en `input/<batch_id>/` → SFN Lotes | `lotes.tf` | ⏳ (8) | ⏳ | ⏳ | ⏳ |
+| 18 | Lotes: SFN Lotes | `-lotes-sfn`: Parseo → RecLineaCloud por registro (5 a la vez, 10 % tolerado) → Consolidar; estado en Metadata & Control | `lotes.tf`, `iam-lotes.tf` | ⏳ (8) | ⏳ | ⏳ | ⏳ |
+| 19 | Lotes: Lambda Parseo | `-lotes-parseo-lambda` (python3.13) | `lambda.tf`, `iam-lotes.tf` | ⏳ (8) | ⏳ | ⏳ | ⏳ |
+| 20 | Lotes: Lambda Consolidar | `-lotes-consolidar-lambda` (python3.13) | `lambda.tf`, `iam-lotes.tf` | ⏳ (8) | ⏳ | ⏳ | ⏳ |
+| 20b | Lotes: rol del Portal (on-premise) | `-portal-lotes`: sube a `input/`, lee el estado, descarga `output_zip/` | `iam-lotes.tf` | ⏳ (11) | ⏳ | ⏳ | ⏳ |
+| 21 | RecLineaCloud → Validacion de identidad Cloud (otra cuenta) | Permiso `sts:AssumeRole` al rol cross-account de esa cuenta | `iam-lambda-reclineacloud.tf` | ⏳ (9) | ⏳ | ⏳ | ⏳ |
+| 22 | CMK de KMS propia (S3, SQS, logs, Lambdas, tablas del Import) | `alias/<prefijo>-recmaster-kms` con `eits-tf-aws-kms` 1.10.5 | `kms.tf` | ⏳ (10) | ⏳ | ⏳ | ⏳ |
 
 Notas DEV:
 1. La cuenta Batch debe permitir en su bus `default` que la 147 le envie
@@ -89,6 +97,19 @@ Notas DEV:
 6. Falta asociar el rol al namespace del Redshift Reconocer.
 7. Falta crear el rol de Bureau en la cuenta Batch. Cuando exista, la confianza
    se cambia al ARN exacto del rol (se quita el aviso Wiz IAM-146).
+8. Flujo de Lotes: en la rama, pendiente de desplegar. Contratos en
+   [SOLICITUD, seccion 3.6](SOLICITUD-REPOS-DESARROLLO.md#36-flujo-de-lotes).
+   Requiere que Metadata & Control tenga llave `pk` + `sk` (texto).
+9. En la rama (opcional). Falta el ARN del rol cross-account
+   (`validacion_identidad_role_arn`). Esa cuenta debe confiar en
+   `BURoleFor-<prefijo>-lmbd-reclineacloud`.
+10. En la rama (`create_kms_key = true`). Al desplegar, S3, SQS, logs y
+    Lambdas pasan a la CMK (cambio en sitio; los objetos ya guardados quedan
+    con su cifrado anterior). Riesgos: que el rol de Jenkins no pueda crear la
+    llave, o que no exista `BUAdministratorAccessRole` (la libreria la pone
+    como administradora).
+11. Opcional: se crea cuando Operacion entregue la identidad AWS del Portal
+    (`lotes_portal_principal_arns`).
 
 ---
 
@@ -118,6 +139,7 @@ La IaC crea las Lambdas con un placeholder. El codigo real lo publica cada repo.
 | `A_RCNCR_LN_VLDTN` | Validation (Python) | RITM5307368 | ⏳ | ⏳ | ⏳ | ⏳ |
 | `A_RCNCR_LN_RCMS_TRNSFRM` | Glue (script en `glue-scripts/`) | RITM5307372 | ⏳ | ⏳ | ⏳ | ⏳ |
 | Por pedir | Lambda Facturacion (Python) | — | ⏳ | ⏳ | ⏳ | ⏳ |
+| Por pedir | Lambdas Lotes Parseo y Consolidar (Python) | — | ⏳ | ⏳ | ⏳ | ⏳ |
 | UNLOAD Redshift Reconocer | SQL del UNLOAD y `7_tablas_finish.json` ([guia](GUIA-UNLOAD-Y-CARGA.md)) | — | ⏳ | ⏳ | ⏳ | ⏳ |
 
 (a) DevSecOps no tiene plantilla LAMBDA-JAVA. Esperando su respuesta.
@@ -140,7 +162,7 @@ La IaC crea las Lambdas con un placeholder. El codigo real lo publica cada repo.
 | 10 | Permiso de los pipelines de los 4 repos para publicar codigo (`lambda:UpdateFunctionCode`, `s3:PutObject` en `glue-scripts/`) | DevSecOps | ⏳ | ⏳ | ⏳ | ⏳ |
 | 11 | Validar con desarrollo el contrato de la Validation ([seccion 3.3](SOLICITUD-REPOS-DESARROLLO.md#33-a_rcncr_ln_vldtn--validation-python)) | Desarrollo | ⏳ | ⏳ | ⏳ | ⏳ |
 | 12 | Re-ejecutar el build y ver "No changes" (confirma que la IaC quedo estable) | IaC | ⏳ | ⏳ | ⏳ | ⏳ |
-| 13 | Opcional: CMK de KMS (`kms_key_arn`), quita el aviso Wiz Serverless-010 | IaC + CE | ⏳ | ⏳ | ⏳ | ⏳ |
+| 13 | CMK de KMS: ver fila 22 de la seccion 3 | IaC | ➖ | ➖ | ➖ | ➖ |
 | 14 | Opcional: SnapStart para RecLineaCloud (la libreria aun no lo soporta) | IaC | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ---
@@ -155,6 +177,10 @@ Solo se referencian. No llevan marca por ambiente.
 - Orquesta-Facturacion y su API Gateway (cuenta de facturacion electronica).
 - Tablas DynamoDB `reconocer_master_*`: las crea la Step Function en cada FULL.
 - Fuera de alcance: ECR `/ContactDataStdr`.
+- Secrets Manager: no se necesita (los APIs no usan usuario/clave ni API key, 2026-10-28).
+- Fuera de alcance (2026-10-28): DR en us-west-2, motor de normalizacion de
+  direcciones y su catalogo DIVIPOLA, Validacion 2.0 on-prem y ESB/DataPower.
+  Las Lambdas no van en VPC.
 
 ---
 
