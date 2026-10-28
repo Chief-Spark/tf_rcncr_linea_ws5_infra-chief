@@ -6,6 +6,9 @@
 >
 > Nombres en develop (build 74281). En otros ambientes cambia el prefijo:
 > `<stage>-<accountId>-rcncr-ws5` con stage = `dev`, `qa`, `demo`, `prod`.
+>
+> Estado por ambiente (desplegado / pendiente) y traza de builds:
+> [CHECKLIST-DESPLIEGUE.md](CHECKLIST-DESPLIEGUE.md).
 
 ## Indice
 
@@ -44,13 +47,13 @@
 | 7 | EventBridge Update | Regla `dev-647096294147-rcncr-ws5-upd-recmaster-event` | `eventbridge.tf` | `BURoleFor-dev-647096294147-rcncr-ws5-evb-updrecmaster` | Solo IaC (este repo) | — |
 | 8 | S3 Triggers_reconocer | Bucket `dev-647096294147-rcncr-ws5-triggers-reconocer-s3` | `s3.tf` | — | Solo IaC (este repo) | — |
 | 9 | S3 Upload_Staging | Bucket `dev-647096294147-rcncr-ws5-upload-staging-s3` | `s3.tf` | — | Solo IaC (este repo) | — |
-| 10 | Facturacion | SQS `dev-647096294147-rcncr-ws5-facturacion.fifo` + DLQ `...-facturacion-dlq.fifo` | `sqs.tf` | — (consumidor en otra cuenta) | Solo IaC (este repo) | — |
+| 10 | Facturacion | SQS `dev-647096294147-rcncr-ws5-facturacion.fifo` + DLQ `...-facturacion-dlq.fifo`; Lambda `dev-647096294147-rcncr-ws5-facturacion-lambda` (python3.13, *en la rama, pendiente de desplegar*) | `sqs.tf`, `lambda.tf` | `BURoleFor-dev-647096294147-rcncr-ws5-lmbd-facturacion` | Por definir (repo de desarrollo pendiente) | — |
 | 11 | Redshift UNLOAD / COPY | Roles `BURoleFor-dev-647096294147-rcncr-ws5-redshift-unload` y `-redshift-copy-xacct` (pendiente ARN Bureau) | `iam-redshift.tf` | — | Solo IaC (este repo) | — |
 | 12 | Catalogo Glue | Database `dev-647096294147-rcncr-ws5-recmaster-glue` | `glue.tf` | — | Solo IaC (este repo) | — |
 
 Fuera de alcance de este repo (no se despliegan aqui): tablas DynamoDB
-(Base_Online, Metadata & Control), Lambda RecMicroservicios (existente) y Lambda
-de Facturacion (otra cuenta).
+(Base_Online, Metadata & Control), Lambda RecMicroservicios (existente) y
+Orquesta-Facturacion (cuenta de facturacion electronica).
 
 Los componentes "Solo IaC" no tienen codigo propio: cualquier cambio (rutas del
 API, definicion de la Step Function, patron del evento, politicas) se pide con
@@ -82,13 +85,12 @@ Terraform no fija `source_code_hash`.
 - 2048 MB, timeout 29 s (limite de integracion del API), concurrencia 50.
 - Invocada por el API: `GET /v1/sujetos/{tipo}/{numero}/reporte/{perfil}`
   (integracion `AWS_PROXY`). Consumidor: Portal Reconocer, sin authorizer (API
-  PRIVATE, solo entra por el VPC endpoint). *Cambio en la rama, pendiente de
-  desplegar: hoy en AWS esta ruta aun usa el authorizer.*
+  PRIVATE, solo entra por el VPC endpoint). *Desplegado 2026-10-28.*
 - Variables de entorno que entrega la IaC:
   - `SQS_FACTURACION_URL`: cola FIFO de facturacion (envia `MessageGroupId`).
   - `TABLE_CONTROL` (Metadata & Control) y `TABLE_MASTER_PREFIX`
     (`reconocer_master_`): la tabla vigente se lee del puntero en Metadata &
-    Control. *Pendiente de desplegar.*
+    Control. *Desplegado 2026-10-28.*
   - `OUTPUT_BUCKET`: solo si se define `reclinea_output_bucket`.
 - Permisos: lectura DynamoDB (cuando haya tablas), `sqs:SendMessage` a la cola.
 
@@ -97,8 +99,8 @@ Terraform no fija `source_code_hash`.
 - Runtime `python3.13`, handler `handler.lambda_handler`, 256 MB, 10 s.
 - Protege **solo el API Ext** (accesos desde Apigee, ruta
   `POST /v1/microservicios/{operacion}`); el API Int no lo usa. Se asocia al API
-  cuando se configura `recmicroservicios_function_name`. *Cambio en la rama,
-  pendiente de desplegar.*
+  cuando se configura `recmicroservicios_function_name`. Hoy no esta asociado
+  (el authorizer del API se borro el 2026-10-28; se crea solo con el API Ext).
 - Authorizer tipo **TOKEN**: recibe el header `Authorization` (JWT Okta) y debe
   devolver una policy IAM (`Allow`/`Deny` sobre `execute-api:Invoke`). Cache de
   resultado: 300 s.
@@ -113,7 +115,7 @@ Terraform no fija `source_code_hash`.
   (`run_id`, `tipo_carga`, `dominio`) y su respuesta es la salida del item.
 - Variables de entorno: `BUCKET_STAGING`, `BUCKET_TRIGGERS`, `TABLE_CONTROL` y
   `TABLE_MASTER_PREFIX`.
-- **FULL** (*pendiente de desplegar*): la Step Function la invoca una vez, despues
+- **FULL** (*desplegado 2026-10-28*): la Step Function la invoca una vez, despues
   del S3 Import, con `{run_id, tipo_carga, dominios, tabla_nueva, importacion}`
   (`importacion` = descripcion del Import: `ImportedItemCount`, `ErrorCount`...).
   Debe:
@@ -123,8 +125,8 @@ Terraform no fija `source_code_hash`.
   Con `OK` y `tabla_anterior`, la Step Function espera 5 minutos y borra esa
   tabla (solo si empieza por `reconocer_master_` y no es la nueva).
 - Escribe su reporte en `s3://<upload-staging>/validacion/<run_id>/` (formato en
-  la [guia, seccion 7](GUIA-UNLOAD-Y-CARGA.md#7-validaciones)). *Permiso en la
-  rama, pendiente de desplegar.*
+  la [guia, seccion 7](GUIA-UNLOAD-Y-CARGA.md#7-validaciones)). *Permiso
+  desplegado 2026-10-28.*
 
 ### 3.4 `A_RCNCR_LN_RCMS_TRNSFRM` — Glue RecMas_Transform_and_Upload (Python)
 - Publica el script en:
@@ -132,7 +134,7 @@ Terraform no fija `source_code_hash`.
   (configurable con `glue_script_location`).
 - Glue 5.0, G.1X, 10 workers, timeout 480 min.
 - Argumentos fijos: `--TempDir`, `--BUCKET_TRIGGERS`, `--BUCKET_STAGING`,
-  `--TABLE_CONTROL` y `--TABLE_MASTER_PREFIX` (*pendiente de desplegar*). En DELTA
+  `--TABLE_CONTROL` y `--TABLE_MASTER_PREFIX` (*desplegado 2026-10-28*). En DELTA
   el Glue lee el puntero en Metadata & Control y escribe en la tabla vigente.
 - Argumentos por ejecucion (desde la Step Function): `--run_id`, `--tipo_carga`,
   `--dominio`, `--s3_path`, `--registros_esperados`.
@@ -466,10 +468,8 @@ Step Function Update RecMaster; la Step Function Upload usa la misma lista.
 - **Pausa / Resume de Redshift Reconocer: tiene sentido** por costos.
   - Pausarlo apenas termine el UNLOAD (el Glue, el Import y el COPY leen de S3,
     no de Reconocer).
-  - Lo controla el proceso que lanza el calculo. Si es la Step Function de la
-    cuenta Batch, hace falta en la 147 un rol con `redshift:PauseCluster`,
-    `redshift:ResumeCluster` y `redshift:DescribeClusters`, que pueda asumir el
-    rol de esa Step Function.
+  - **Decision 2026-10-28:** la pausa y el encendido se hacen **por otro medio**,
+    fuera de esta IaC y de la Step Function Upload. No se crea rol para eso.
 - **COPY en Redshift Bureau: role chaining** (ya preparado en `iam-redshift.tf`).
   Falta el ARN del rol del Redshift Bureau.
 - **Sin control por tabla dentro de la carpeta de la tabla:** el Import de
@@ -495,8 +495,8 @@ Step Function Update RecMaster; la Step Function Upload usa la misma lista.
 
 ### 7.5 Impacto de FULL / DELTA en el despliegue (cuenta 147)
 
-**Implementado en la rama el 2026-10-27, pendiente de desplegar** (un solo
-traslado a Bitbucket con todos los ajustes).
+**Desplegado en develop el 2026-10-28** (subtarea SLCOPRBA-1526; build 74994
+mas el build de la correccion del API).
 
 1. **Step Function Update RecMaster:** agregar una decision por `tipo_carga`:
    - `DELTA` → camino actual (Glue + Validation).
@@ -518,8 +518,7 @@ traslado a Bitbucket con todos los ajustes).
    Metadata & Control), no de una variable fija. Validation escribe el puntero.
 5. **Validation → Upload_Staging:** escribe un reporte por tabla y un resumen en
    `validacion/<run_id>/` (aprobado 2026-10-22). Permiso `s3:PutObject` solo
-   sobre `validacion/*` agregado en `iam-lambda-validation.tf`: **en la rama,
-   pendiente de desplegar**.
+   sobre `validacion/*` en `iam-lambda-validation.tf`: **desplegado**.
 6. **EventBridge:** la regla dispara con `nov/*/7_tablas_finish.json` y una regla
    nueva (`dev-647096294147-rcncr-ws5-fwd-batch-event`, rol `evb-fwd-batch`)
    reenvia el mismo evento al bus `default` de la cuenta 651706752126.
@@ -535,8 +534,9 @@ traslado a Bitbucket con todos los ajustes).
 
 **Para la IaC**
 
-1. ¿Que proceso lanza hoy el calculo Reconocer? (define quien enciende y apaga
-   el cluster).
+1. ~~¿Que proceso lanza hoy el calculo Reconocer?~~ Resuelto 2026-10-28: la
+   pausa y el encendido del Redshift Reconocer se hacen por otro medio, fuera de
+   la IaC.
 2. ARN del rol IAM del Redshift Bureau (para el COPY).
 3. ¿El Data Sharing Bureau → Reconocer ya existe o es parte de este trabajo?
 4. Ambientes: ¿por ahora solo develop? ¿Que cuentas se usan en qa y produccion?
@@ -622,3 +622,7 @@ Reconocer). Hallazgos que afectan la carga:
 | 2026-10-27 | Subtarea de despliegue en la 147: SLCOPRBA-1526, rama Bitbucket `feature/SLCOPRBA-1526-desplegar-la-iac-en-develop-cuenta-147`. |
 | 2026-10-28 | HU SLCOPRBA-1525 (IaC Reconocer Linea cuenta 147: FULL/DELTA, CTL final y reenvio a cuenta Batch). Commit `3c94bee9aad` en Bitbucket, enlazado a su subtarea SLCOPRBA-1526. |
 | 2026-10-28 | Build 74994: plan correcto (11 add, 10 change, 5 destroy). Apply aplico casi todo (Step Function FULL/DELTA, reglas EventBridge, roles nuevos, permisos, variables) y fallo solo en el deployment del API ("Provider produced inconsistent final plan" por el hash de `triggers`). Corregido: el hash usa solo atributos de configuracion. |
+| 2026-10-28 | Build de la correccion (commit `SLCOPRBA-1526 Corrige triggers...`): SUCCESS. Plan 1 add, 1 change, 2 destroy: deployment nuevo `yyhd67`, stage `dev` apuntando a el, borrados el deployment viejo `zu5lcx` y el authorizer. **IaC de la cuenta 147 desplegada completa.** Wiz: PASSED_BY_POLICY. Jenkins no pudo comentar en Jira (sin permiso en la subtarea), no afecta el despliegue. |
+| 2026-10-28 | Creado el checklist central por ambiente `docs/CHECKLIST-DESPLIEGUE.md` (DEV, QA, DEMO, PDN). |
+| 2026-10-28 | Pausa / encendido del Redshift Reconocer: se hace por otro medio, no en la IaC ni en la Step Function Upload. No se crea rol. |
+| 2026-10-28 | La Lambda de Facturacion es de la 147 y de esta IaC (antes se suponia en otra cuenta). En la rama: Lambda Python, rol `lmbd-facturacion`, disparo desde la cola (1 mensaje por vez); se quita el permiso a consumidores de otra cuenta. Pendiente de desplegar. |
