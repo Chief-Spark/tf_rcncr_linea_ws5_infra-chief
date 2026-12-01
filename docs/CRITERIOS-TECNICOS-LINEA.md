@@ -23,7 +23,7 @@ con la que QA lo da por cumplido. Nombres de ejemplo en DEV (cuenta
 
 **Criterio.** Dado que Redshift Reconocer terminó el UNLOAD de las 7 tablas en
 `nov/<run_id>/data/<tabla>/` (CSV con encabezado, GZIP, columnas `pk` y `sk`
-primero), cuando se escribe el archivo final `nov/<run_id>/7_tablas_finish.json`
+primero), cuando se escribe el archivo final `nov/<run_id>/7_tablas_finish000.json`
 con un conteo por tabla, entonces arrancan al mismo tiempo la Step Function
 Update RecMaster (cuenta Reconocer) y el aviso a la cuenta Batch. Ningún otro
 archivo dispara la carga, y dentro de `data/` solo hay archivos de datos.

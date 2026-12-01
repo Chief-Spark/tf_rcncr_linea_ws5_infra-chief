@@ -61,7 +61,7 @@ Para actualizar despues de un build:
 |---|---|---|---|---|---|---|---|
 | 1 | S3 Triggers_reconocer | Bucket `-triggers-reconocer-s3` (avisa a EventBridge) | `s3.tf` | ✅ | ⏳ | ⏳ | ⏳ |
 | 2 | S3 Upload_Staging | Bucket `-upload-staging-s3` | `s3.tf` | ✅ | ⏳ | ⏳ | ⏳ |
-| 3 | EventBridge Update | Regla `-upd-recmaster-event` (`nov/*/7_tablas_finish.json`) | `eventbridge.tf` | ✅ | ⏳ | ⏳ | ⏳ |
+| 3 | EventBridge Update | Regla `-upd-recmaster-event` (`nov/*/7_tablas_finish000.json`) | `eventbridge.tf` | 🟡 (12) | ⏳ | ⏳ | ⏳ |
 | 4 | Reenvio a cuenta Batch | Regla `-fwd-batch-event` → bus `default` de la cuenta Batch | `eventbridge.tf` | 🟡 (1) | ⏳ | ⏳ | ⏳ |
 | 5 | Step Function Update RecMaster | `-upd-recmaster-sfn` (FULL = S3 Import, DELTA = Glue) | `stepfunctions.tf` | 🟡 (2) | ⏳ | ⏳ | ⏳ |
 | 6 | Glue RecMas_Transform_and_Upload | Job `-recmas-transform-upload` + database `-recmaster-glue` | `glue.tf` | ✅ | ⏳ | ⏳ | ⏳ |
@@ -112,6 +112,10 @@ Notas DEV:
     cifrado anterior).
 11. Opcional: se crea cuando Operacion entregue la identidad AWS del Portal
     (`lotes_portal_principal_arns`).
+12. El archivo final real es `7_tablas_finish000.json`: lo escribe
+    `sp_novedades_exportar_7_tablas` con un UNLOAD de un solo archivo y Redshift
+    le agrega `000`. Cambio en la rama (`ctl_final_name`), pendiente de
+    desplegar: hoy la regla en AWS espera `7_tablas_finish.json` y no arrancaria.
 
 ---
 
@@ -131,7 +135,7 @@ Cuentas Batch: DEV 651706752126, QA 124355679563, DEMO 311141534073, PDN
 | 1 | Permiso del bus `default`: recibir eventos de la cuenta Reconocer | 🟡 (a) | 🟡 (a) | 🟡 (a) | 🟡 (a) |
 | 2 | Rol `-redshift-bureau-copy` (role chaining con `-redshift-copy-xacct`) | 🟡 (a) | 🟡 (a) | 🟡 (a) | 🟡 (a) |
 | 3 | Asociar `-redshift-bureau-copy` al cluster Bureau | ⏳ (b) | ⏳ (b) | ⏳ (b) | ⏳ (b) |
-| 4 | Regla `-upload-bureau-event` (`nov/*/7_tablas_finish.json`) → Step Function Upload | ⏳ (c) | ⏳ (c) | ⏳ (c) | ⏳ (c) |
+| 4 | Regla `-upload-bureau-event` (`nov/*/7_tablas_finish000.json`) → Step Function Upload | ⏳ (c) | ⏳ (c) | ⏳ (c) | ⏳ (c) |
 | 5 | Step Function `-upload-bureau-sfn` (Data API: registrar CTL + cargar 7 tablas, 2 a la vez) y sus roles | ⏳ (c) | ⏳ (c) | ⏳ (c) | ⏳ (c) |
 | 6 | Procedimientos `sp_registrar_ctl_novedad` y `sp_cargar_novedad`, tablas de control y de llaves | ⏳ (d) | ⏳ (d) | ⏳ (d) | ⏳ (d) |
 | 7 | Usuario de base de datos para la carga | ⏳ (d) | ⏳ (d) | ⏳ (d) | ⏳ (d) |

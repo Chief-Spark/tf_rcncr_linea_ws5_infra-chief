@@ -28,7 +28,7 @@ pagina "1. Carga de datos (novedades)".
 ```
 Redshift Reconocer (147)
   1. UNLOAD de las 7 tablas  ─►  s3://<triggers>/nov/<run_id>/data/<tabla>/
-  2. Escribe el CTL final    ─►  s3://<triggers>/nov/<run_id>/7_tablas_finish.json
+  2. Escribe el CTL final    ─►  s3://<triggers>/nov/<run_id>/7_tablas_finish000.json
                                         │
                      ┌──────────────────┴──────────────────┐
                      ▼                                     ▼
@@ -60,7 +60,7 @@ nov/<run_id>/data/mat_ubicacion_agregada/
 nov/<run_id>/data/mat_info_contactabilidad/
 nov/<run_id>/data/mat_info_punto_interes/
 nov/<run_id>/data/mat_info_movilidad/
-nov/<run_id>/7_tablas_finish.json
+nov/<run_id>/7_tablas_finish000.json
 ```
 Dentro de `data/` **solo van archivos de datos**: el S3 Import carga todo lo que
 encuentre ahi.
@@ -200,13 +200,13 @@ Se escribe **despues** de que terminan los 7 UNLOAD, con los conteos de
 Una entrada en `dominios` por cada una de las 7 tablas. `tipo_carga` = `FULL` o
 `DELTA`.
 
-**Como escribirlo**
-- **Recomendado:** que el proceso que orquesta el calculo lo suba con un
-  `PutObject` a `nov/<run_id>/7_tablas_finish.json`. El nombre queda exacto.
-- **Desde Redshift:** un UNLOAD de una consulta que arme el JSON, con
-  `PARALLEL OFF` y `EXTENSION 'json'`, sin `CSV` ni `GZIP`. **Ojo:** Redshift
-  agrega `000` al nombre (`7_tablas_finish000.json`). Si se usa esta opcion,
-  avisar al equipo de IaC para que la regla de EventBridge acepte ese nombre.
+**Como se escribe (decidido 2026-12-01)**
+- Desde Redshift, al final de `sp_novedades_exportar_7_tablas` (repo
+  `A_RCNCR_LN_RDSHFT_PGM`): un UNLOAD de una consulta que arma el JSON, con
+  `PARALLEL OFF` y `EXTENSION 'json'`, sin `CSV` ni `GZIP`.
+- Redshift agrega `000` al nombre: el archivo real es
+  **`nov/<run_id>/7_tablas_finish000.json`**. Las reglas de EventBridge de la
+  147 y de la cuenta Batch esperan ese nombre (`ctl_final_name`).
 
 ---
 
@@ -358,8 +358,8 @@ En **FULL** el S3 Import entrega un solo conteo para las 7 tablas juntas
    Import, y revisar como quedan `genero` vacio y los NULL de d5.
 2. **Prueba del S3 Import con las 7 tablas juntas** en `data/` (archivos con
    encabezados distintos).
-3. Definir quien escribe `7_tablas_finish.json` (seccion 4).
+3. ~~Definir quien escribe el archivo final~~: lo escribe `sp_novedades_exportar_7_tablas` como `7_tablas_finish000.json` (seccion 4).
 4. Asociar el rol `redshift-unload` al cluster Redshift Reconocer.
 5. ARN del rol del Redshift Bureau (para crear el rol `redshift-copy-xacct`).
-6. Cambios de IaC en la 147: regla de EventBridge con `7_tablas_finish.json`,
+6. Cambios de IaC en la 147: regla de EventBridge con `7_tablas_finish000.json`,
    reenvio a la cuenta Batch y Step Function con FULL (S3 Import) y DELTA (Glue).

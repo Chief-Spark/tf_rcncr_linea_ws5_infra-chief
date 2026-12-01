@@ -141,9 +141,11 @@ Terraform no fija `source_code_hash`.
   `--dominio`, `--s3_path`, `--registros_esperados`.
 
 ### 3.5 Archivo que dispara la carga
-El CTL final `nov/<run_id>/7_tablas_finish.json` dispara la Step Function y el
-reenvio a la cuenta Batch (regla `nov/*/7_tablas_finish.json`; *pendiente de
-desplegar*: hoy en AWS la regla aun espera `manifest.json`). Formato y contenido
+El CTL final `nov/<run_id>/7_tablas_finish000.json` dispara la Step Function y
+el reenvio a la cuenta Batch (regla `nov/*/7_tablas_finish000.json`). Lo escribe
+`sp_novedades_exportar_7_tablas` con un UNLOAD de un solo archivo: Redshift le
+agrega `000` al nombre (*cambio en la rama 2026-12-01; en AWS la regla aun
+espera `7_tablas_finish.json`*). Formato y contenido
 en [7.2](#72-lo-que-ya-esta-definido) y en la
 [guia, seccion 4](GUIA-UNLOAD-Y-CARGA.md#4-paso-2-archivo-final-7_tablas_finishjson).
 
@@ -349,7 +351,7 @@ Gracias
 2. Resource policy del event bus `default`: permitir `events:PutEvents` desde
    la cuenta `647096294147`.
 3. Regla EventBridge en el bus `default` (evento S3 "Object Created" con
-   `nov/*/7_tablas_finish.json`) → Step Function Upload.
+   `nov/*/7_tablas_finish000.json`) → Step Function Upload.
 4. Step Function Upload y su rol: lee el CTL final, hace el COPY de las 7 tablas
    a tablas temporales y luego FULL (`DELETE` + `INSERT`) o DELTA (`MERGE`).
    Ver [guia, seccion 6](GUIA-UNLOAD-Y-CARGA.md#6-paso-4-copy-en-redshift-bureau-cuenta-batch).
@@ -737,3 +739,4 @@ Reconocer). Hallazgos que afectan la carga:
 | 2026-11-13 | Build DEV 76524: **No changes**. El `backend.tf` por ambiente no movio el state de DEV. Listo para el PR a `qa`. |
 | 2026-11-13 | Criterios tecnicos de aceptacion de En Linea: [CRITERIOS-TECNICOS-LINEA.md](CRITERIOS-TECNICOS-LINEA.md) (CT-01 a CT-08). |
 | 2026-12-01 | IaC de la cuenta Batch escrita en `tf_rcncr_linea_ws5_btch_infra_chief` (rama `claude/happy-hypatia-hd4gkv`): permiso del bus, rol `redshift-bureau-copy`, regla y Step Function Upload Bureau (Data API: `sp_registrar_ctl_novedad` + `sp_cargar_novedad` por tabla). Los nombres cuadran con `redshift_bureau_role_arn` y `batch_account_id` de los 4 ambientes de este repo. Pendiente: cluster, base y usuario de Bureau. |
+| 2026-12-01 | Revisado `sp_novedades_exportar_7_tablas` (repo `A_RCNCR_LN_RDSHFT_PGM`, rama `claude/happy-einstein-k6okvc`): el archivo final sale como `7_tablas_finish000.json`. `ctl_final_name` cambiado en los 4 ambientes de este repo y del de la cuenta Batch. Pendiente de desplegar. |
