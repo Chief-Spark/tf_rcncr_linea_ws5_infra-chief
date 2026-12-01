@@ -161,7 +161,7 @@ La IaC crea las Lambdas con un placeholder. El codigo real lo publica cada repo.
 | Por pedir | Lambda Facturacion (Python) | — | ⏳ | ⏳ | ⏳ | ⏳ |
 | Por pedir | Lambdas Lotes Parseo y Consolidar (Python) | — | ⏳ | ⏳ | ⏳ | ⏳ |
 | `A_RCNCR_LN_RDSHFT_STRCT` | Redshift estructuras (DDL): esquemas, tablas y tablas de staging ([guia](GUIA-UNLOAD-Y-CARGA.md)) | RITM5340235 | ⏳ | ⏳ | ⏳ | ⏳ |
-| `A_RCNCR_LN_RDSHFT_PGM` | Redshift programas: stored procedures del UNLOAD (Reconocer) y del COPY / MERGE (Bureau) ([guia](GUIA-UNLOAD-Y-CARGA.md)) | RITM5340235 | ⏳ | ⏳ | ⏳ | ⏳ |
+| `A_RCNCR_LN_RDSHFT_PGM` | Redshift programas: stored procedures del UNLOAD (Reconocer); el COPY / MERGE va en `A_RCNCR_LN_BR_RDSHFT_PGM` ([guia](GUIA-UNLOAD-Y-CARGA.md)) | RITM5340235 | ⏳ | ⏳ | ⏳ | ⏳ |
 | `A_RCNCR_LN_RDSHFT_DT` | Redshift datos (DML): parametros, catalogos y cargas iniciales ([guia](GUIA-UNLOAD-Y-CARGA.md)) | RITM5340235 | ⏳ | ⏳ | ⏳ | ⏳ |
 | `A_RCNCR_LN_BR_RDSHFT_STRCT` | Redshift Bureau: tablas de control y de llaves | RITM5493961 | ⏳ | ⏳ | ⏳ | ⏳ |
 | `A_RCNCR_LN_BR_RDSHFT_PGM` | Redshift Bureau: `sp_registrar_ctl_novedad` y `sp_cargar_novedad` | RITM5493961 | ⏳ | ⏳ | ⏳ | ⏳ |

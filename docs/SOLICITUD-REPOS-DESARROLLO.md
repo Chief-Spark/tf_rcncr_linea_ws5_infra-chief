@@ -208,7 +208,7 @@ Los 4 repos estan creados en el proyecto `COAWSPPR` de Bitbucket.
 
 | 5 | `TF_RCNCR_LINEA_WS5_BTCH_INFRA` | IaC de la cuenta Batch (651706752126) | TERRAFORM – TERRAFORM | RITM5324186 | Radicado (2026-10-27) ([Ticket 5](#ticket-5--iac-cuenta-batch-ritm5324186)) |
 | 6 | `A_RCNCR_LN_RDSHFT_STRCT` | Redshift: estructuras (DDL): esquemas, tablas y tablas de staging | DATABASE – REDSHIFT | RITM5340235 | Radicado (2026-11-04) ([Ticket 6](#ticket-6--redshift-strct-ritm5340235) |
-| 7 | `A_RCNCR_LN_RDSHFT_PGM` | Redshift: programas: stored procedures del UNLOAD (Reconocer) y del COPY / MERGE (Bureau) | DATABASE – REDSHIFT | RITM5340235 | Radicado (2026-11-04) ([Ticket 7](#ticket-7--redshift-pgm-ritm5340235) |
+| 7 | `A_RCNCR_LN_RDSHFT_PGM` | Redshift: programas: stored procedures del UNLOAD (Reconocer); el COPY / MERGE va en `A_RCNCR_LN_BR_RDSHFT_PGM` | DATABASE – REDSHIFT | RITM5340235 | Radicado (2026-11-04) ([Ticket 7](#ticket-7--redshift-pgm-ritm5340235) |
 | 8 | `A_RCNCR_LN_RDSHFT_DT` | Redshift: datos (DML): parametros, catalogos y cargas iniciales | DATABASE – REDSHIFT | RITM5340235 | Radicado (2026-11-04) ([Ticket 8](#ticket-8--redshift-dt-ritm5340235) |
 | 9 | `A_RCNCR_LN_BR_RDSHFT_STRCT` | Redshift Bureau: estructuras (DDL): tablas de control y de llaves de la carga de novedades | DATABASE – REDSHIFT | RITM5493961 | Radicado (2026-12-01); despliega en Redshift Bureau (cuenta Batch) |
 | 10 | `A_RCNCR_LN_BR_RDSHFT_PGM` | Redshift Bureau: programas: `sp_registrar_ctl_novedad` y `sp_cargar_novedad` (COPY FULL/DELTA) | DATABASE – REDSHIFT | RITM5493961 | Radicado (2026-12-01); despliega en Redshift Bureau (cuenta Batch) |
@@ -393,7 +393,7 @@ Lenguaje: REDSHIFT
 
 Nombre Repositorio: A_RCNCR_LN_RDSHFT_PGM
 
-Repositorio para desplegar en AWS Redshift programas: stored procedures del UNLOAD (Reconocer) y del COPY / MERGE (Bureau)
+Repositorio para desplegar en AWS Redshift programas: stored procedures del UNLOAD (Reconocer); el COPY / MERGE va en `A_RCNCR_LN_BR_RDSHFT_PGM`
 
 Gracias
 ```
