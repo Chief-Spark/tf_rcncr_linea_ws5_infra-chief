@@ -210,6 +210,9 @@ Los 4 repos estan creados en el proyecto `COAWSPPR` de Bitbucket.
 | 6 | `A_RCNCR_LN_RDSHFT_STRCT` | Redshift: estructuras (DDL): esquemas, tablas y tablas de staging | DATABASE – REDSHIFT | RITM5340235 | Radicado (2026-11-04) ([Ticket 6](#ticket-6--redshift-strct-ritm5340235) |
 | 7 | `A_RCNCR_LN_RDSHFT_PGM` | Redshift: programas: stored procedures del UNLOAD (Reconocer) y del COPY / MERGE (Bureau) | DATABASE – REDSHIFT | RITM5340235 | Radicado (2026-11-04) ([Ticket 7](#ticket-7--redshift-pgm-ritm5340235) |
 | 8 | `A_RCNCR_LN_RDSHFT_DT` | Redshift: datos (DML): parametros, catalogos y cargas iniciales | DATABASE – REDSHIFT | RITM5340235 | Radicado (2026-11-04) ([Ticket 8](#ticket-8--redshift-dt-ritm5340235) |
+| 9 | `A_RCNCR_LN_BR_RDSHFT_STRCT` | Redshift Bureau: estructuras (DDL): tablas de control y de llaves de la carga de novedades | DATABASE – REDSHIFT | RITM5493961 | Radicado (2026-12-01); despliega en Redshift Bureau (cuenta Batch) |
+| 10 | `A_RCNCR_LN_BR_RDSHFT_PGM` | Redshift Bureau: programas: `sp_registrar_ctl_novedad` y `sp_cargar_novedad` (COPY FULL/DELTA) | DATABASE – REDSHIFT | RITM5493961 | Radicado (2026-12-01); despliega en Redshift Bureau (cuenta Batch) |
+| 11 | `A_RCNCR_LN_BR_RDSHFT_DT` | Redshift Bureau: datos (DML): llaves por tabla | DATABASE – REDSHIFT | RITM5493961 | Radicado (2026-12-01); despliega en Redshift Bureau (cuenta Batch) |
 
 ---
 
@@ -740,3 +743,4 @@ Reconocer). Hallazgos que afectan la carga:
 | 2026-11-13 | Criterios tecnicos de aceptacion de En Linea: [CRITERIOS-TECNICOS-LINEA.md](CRITERIOS-TECNICOS-LINEA.md) (CT-01 a CT-08). |
 | 2026-12-01 | IaC de la cuenta Batch escrita en `tf_rcncr_linea_ws5_btch_infra_chief` (rama `claude/happy-hypatia-hd4gkv`): permiso del bus, rol `redshift-bureau-copy`, regla y Step Function Upload Bureau (Data API: `sp_registrar_ctl_novedad` + `sp_cargar_novedad` por tabla). Los nombres cuadran con `redshift_bureau_role_arn` y `batch_account_id` de los 4 ambientes de este repo. Pendiente: cluster, base y usuario de Bureau. |
 | 2026-12-01 | Revisado `sp_novedades_exportar_7_tablas` (repo `A_RCNCR_LN_RDSHFT_PGM`, rama `claude/happy-einstein-k6okvc`): el archivo final sale como `7_tablas_finish000.json`. `ctl_final_name` cambiado en los 4 ambientes de este repo y del de la cuenta Batch. Pendiente de desplegar. |
+| 2026-12-01 | Radicados los 3 repos de Redshift **Bureau** para la logica del COPY (`A_RCNCR_LN_BR_RDSHFT_STRCT`, `_PGM`, `_DT`; BR = Bureau): ticket RITM5493961. Van aparte de los `A_RCNCR_LN_RDSHFT_*` porque esos despliegan en Redshift Reconocer (`dba_rncr_batch`). Pendiente: `application` de Bureau en el pipeline de base de datos. |

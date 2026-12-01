@@ -144,7 +144,7 @@ Cuentas Batch: DEV 651706752126, QA 124355679563, DEMO 311141534073, PDN
 (b) Admin de Redshift Bureau, con ticket (igual que el rol UNLOAD en la 147).
 (c) Se crean al definir `redshift_cluster_identifier`, `redshift_database` y
 `redshift_db_user` en el tfvars del ambiente. PENDIENTE: esos tres datos.
-(d) Repos Redshift (RITM5340235).
+(d) Repos Redshift Bureau `A_RCNCR_LN_BR_RDSHFT_STRCT`, `_PGM` y `_DT` (RITM5493961, radicado 2026-12-01).
 
 ---
 
@@ -163,6 +163,9 @@ La IaC crea las Lambdas con un placeholder. El codigo real lo publica cada repo.
 | `A_RCNCR_LN_RDSHFT_STRCT` | Redshift estructuras (DDL): esquemas, tablas y tablas de staging ([guia](GUIA-UNLOAD-Y-CARGA.md)) | RITM5340235 | ⏳ | ⏳ | ⏳ | ⏳ |
 | `A_RCNCR_LN_RDSHFT_PGM` | Redshift programas: stored procedures del UNLOAD (Reconocer) y del COPY / MERGE (Bureau) ([guia](GUIA-UNLOAD-Y-CARGA.md)) | RITM5340235 | ⏳ | ⏳ | ⏳ | ⏳ |
 | `A_RCNCR_LN_RDSHFT_DT` | Redshift datos (DML): parametros, catalogos y cargas iniciales ([guia](GUIA-UNLOAD-Y-CARGA.md)) | RITM5340235 | ⏳ | ⏳ | ⏳ | ⏳ |
+| `A_RCNCR_LN_BR_RDSHFT_STRCT` | Redshift Bureau: tablas de control y de llaves | RITM5493961 | ⏳ | ⏳ | ⏳ | ⏳ |
+| `A_RCNCR_LN_BR_RDSHFT_PGM` | Redshift Bureau: `sp_registrar_ctl_novedad` y `sp_cargar_novedad` | RITM5493961 | ⏳ | ⏳ | ⏳ | ⏳ |
+| `A_RCNCR_LN_BR_RDSHFT_DT` | Redshift Bureau: llaves por tabla | RITM5493961 | ⏳ | ⏳ | ⏳ | ⏳ |
 
 (a) El repo ya se corrigio a Python (antes LAMBDA-JAVA).
 
