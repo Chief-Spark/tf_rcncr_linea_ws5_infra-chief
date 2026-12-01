@@ -117,16 +117,30 @@ Notas DEV:
 
 ## 4. IaC cuenta Batch (repo aparte)
 
-`TF_RCNCR_LINEA_WS5_BTCH_INFRA` (RITM5324186). **Repo radicado, aun sin
-codigo.**
+`TF_RCNCR_LINEA_WS5_BTCH_INFRA` (RITM5324186). **Codigo en la rama
+`claude/happy-hypatia-hd4gkv` del espejo en GitHub
+(`tf_rcncr_linea_ws5_btch_infra_chief`), pendiente de pasar a Bitbucket y
+desplegar.** Contrato de los procedimientos: `docs/CONTRATO-REDSHIFT-BUREAU.md`
+de ese repo.
+
+Cuentas Batch: DEV 651706752126, QA 124355679563, DEMO 311141534073, PDN
+324037294240.
 
 | # | Componente | DEV | QA | DEMO | PDN |
 |---|---|---|---|---|---|
-| 1 | Policy del bus `default`: recibir eventos de la cuenta Reconocer | ⏳ | ⏳ | ⏳ | ⏳ |
-| 2 | Regla EventBridge `7_tablas_finish.json` → Step Function Upload | ⏳ | ⏳ | ⏳ | ⏳ |
-| 3 | Step Function Upload (COPY a staging + FULL/MERGE en Bureau) | ⏳ | ⏳ | ⏳ | ⏳ |
-| 4 | Rol `-redshift-bureau-copy` asociado al cluster Bureau | ⏳ | ⏳ | ⏳ | ⏳ |
-| 5 | Rol de la Step Function Upload | ⏳ | ⏳ | ⏳ | ⏳ |
+| 1 | Permiso del bus `default`: recibir eventos de la cuenta Reconocer | 🟡 (a) | 🟡 (a) | 🟡 (a) | 🟡 (a) |
+| 2 | Rol `-redshift-bureau-copy` (role chaining con `-redshift-copy-xacct`) | 🟡 (a) | 🟡 (a) | 🟡 (a) | 🟡 (a) |
+| 3 | Asociar `-redshift-bureau-copy` al cluster Bureau | ⏳ (b) | ⏳ (b) | ⏳ (b) | ⏳ (b) |
+| 4 | Regla `-upload-bureau-event` (`nov/*/7_tablas_finish.json`) → Step Function Upload | ⏳ (c) | ⏳ (c) | ⏳ (c) | ⏳ (c) |
+| 5 | Step Function `-upload-bureau-sfn` (Data API: registrar CTL + cargar 7 tablas, 2 a la vez) y sus roles | ⏳ (c) | ⏳ (c) | ⏳ (c) | ⏳ (c) |
+| 6 | Procedimientos `sp_registrar_ctl_novedad` y `sp_cargar_novedad`, tablas de control y de llaves | ⏳ (d) | ⏳ (d) | ⏳ (d) | ⏳ (d) |
+| 7 | Usuario de base de datos para la carga | ⏳ (d) | ⏳ (d) | ⏳ (d) | ⏳ (d) |
+
+(a) En la rama; se crean apenas se despliegue el repo (no necesitan datos de Bureau).
+(b) Admin de Redshift Bureau, con ticket (igual que el rol UNLOAD en la 147).
+(c) Se crean al definir `redshift_cluster_identifier`, `redshift_database` y
+`redshift_db_user` en el tfvars del ambiente. PENDIENTE: esos tres datos.
+(d) Repos Redshift (RITM5340235).
 
 ---
 
