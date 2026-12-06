@@ -141,9 +141,11 @@ Terraform no fija `source_code_hash`.
   `--dominio`, `--s3_path`, `--registros_esperados`.
 
 ### 3.5 Archivo que dispara la carga
-El CTL final `nov/<run_id>/7_tablas_finish.json` dispara la Step Function y el
-reenvio a la cuenta Batch (regla `nov/*/7_tablas_finish.json`; *pendiente de
-desplegar*: hoy en AWS la regla aun espera `manifest.json`). Formato y contenido
+El CTL final `nov/<run_id>/7_tablas_finish000.json` dispara la Step Function y
+el reenvio a la cuenta Batch (regla `nov/*/7_tablas_finish000.json`). Lo escribe
+`sp_novedades_exportar_7_tablas` con un UNLOAD de un solo archivo: Redshift le
+agrega `000` al nombre (*cambio en la rama 2026-12-01; en AWS la regla aun
+espera `7_tablas_finish.json`*). Formato y contenido
 en [7.2](#72-lo-que-ya-esta-definido) y en la
 [guia, seccion 4](GUIA-UNLOAD-Y-CARGA.md#4-paso-2-archivo-final-7_tablas_finishjson).
 
@@ -206,8 +208,11 @@ Los 4 repos estan creados en el proyecto `COAWSPPR` de Bitbucket.
 
 | 5 | `TF_RCNCR_LINEA_WS5_BTCH_INFRA` | IaC de la cuenta Batch (651706752126) | TERRAFORM – TERRAFORM | RITM5324186 | Radicado (2026-10-27) ([Ticket 5](#ticket-5--iac-cuenta-batch-ritm5324186)) |
 | 6 | `A_RCNCR_LN_RDSHFT_STRCT` | Redshift: estructuras (DDL): esquemas, tablas y tablas de staging | DATABASE – REDSHIFT | RITM5340235 | Radicado (2026-11-04) ([Ticket 6](#ticket-6--redshift-strct-ritm5340235) |
-| 7 | `A_RCNCR_LN_RDSHFT_PGM` | Redshift: programas: stored procedures del UNLOAD (Reconocer) y del COPY / MERGE (Bureau) | DATABASE – REDSHIFT | RITM5340235 | Radicado (2026-11-04) ([Ticket 7](#ticket-7--redshift-pgm-ritm5340235) |
+| 7 | `A_RCNCR_LN_RDSHFT_PGM` | Redshift: programas: stored procedures del UNLOAD (Reconocer); el COPY / MERGE va en `A_RCNCR_LN_BR_RDSHFT_PGM` | DATABASE – REDSHIFT | RITM5340235 | Radicado (2026-11-04) ([Ticket 7](#ticket-7--redshift-pgm-ritm5340235) |
 | 8 | `A_RCNCR_LN_RDSHFT_DT` | Redshift: datos (DML): parametros, catalogos y cargas iniciales | DATABASE – REDSHIFT | RITM5340235 | Radicado (2026-11-04) ([Ticket 8](#ticket-8--redshift-dt-ritm5340235) |
+| 9 | `A_RCNCR_LN_BR_RDSHFT_STRCT` | Redshift Bureau: estructuras (DDL): tablas de control y de llaves de la carga de novedades | DATABASE – REDSHIFT | RITM5493961 | Radicado (2026-12-01); despliega en Redshift Bureau (cuenta Batch) |
+| 10 | `A_RCNCR_LN_BR_RDSHFT_PGM` | Redshift Bureau: programas: `sp_registrar_ctl_novedad` y `sp_cargar_novedad` (COPY FULL/DELTA) | DATABASE – REDSHIFT | RITM5493961 | Radicado (2026-12-01); despliega en Redshift Bureau (cuenta Batch) |
+| 11 | `A_RCNCR_LN_BR_RDSHFT_DT` | Redshift Bureau: datos (DML): llaves por tabla | DATABASE – REDSHIFT | RITM5493961 | Radicado (2026-12-01); despliega en Redshift Bureau (cuenta Batch) |
 
 ---
 
@@ -349,7 +354,7 @@ Gracias
 2. Resource policy del event bus `default`: permitir `events:PutEvents` desde
    la cuenta `647096294147`.
 3. Regla EventBridge en el bus `default` (evento S3 "Object Created" con
-   `nov/*/7_tablas_finish.json`) → Step Function Upload.
+   `nov/*/7_tablas_finish000.json`) → Step Function Upload.
 4. Step Function Upload y su rol: lee el CTL final, hace el COPY de las 7 tablas
    a tablas temporales y luego FULL (`DELETE` + `INSERT`) o DELTA (`MERGE`).
    Ver [guia, seccion 6](GUIA-UNLOAD-Y-CARGA.md#6-paso-4-copy-en-redshift-bureau-cuenta-batch).
@@ -388,7 +393,7 @@ Lenguaje: REDSHIFT
 
 Nombre Repositorio: A_RCNCR_LN_RDSHFT_PGM
 
-Repositorio para desplegar en AWS Redshift programas: stored procedures del UNLOAD (Reconocer) y del COPY / MERGE (Bureau)
+Repositorio para desplegar en AWS Redshift programas: stored procedures del UNLOAD (Reconocer); el COPY / MERGE va en `A_RCNCR_LN_BR_RDSHFT_PGM`
 
 Gracias
 ```
@@ -734,3 +739,10 @@ Reconocer). Hallazgos que afectan la carga:
 | 2026-11-04 | Tres repos Redshift (DATABASE – REDSHIFT) para el UNLOAD y el COPY: `A_RCNCR_LN_RDSHFT_STRCT` (estructuras), `A_RCNCR_LN_RDSHFT_PGM` (programas) y `A_RCNCR_LN_RDSHFT_DT` (datos). Por radicar (tickets 6 a 8). |
 | 2026-11-04 | Radicados los 3 repos Redshift (`A_RCNCR_LN_RDSHFT_STRCT`, `_PGM`, `_DT`): ticket RITM5340235. |
 | 2026-11-13 | QA, DEMO y PDN listos para desplegar (datos tomados del repo de GEO `tf_rcncr_ws5_infra`): cuentas Reconocer 667397050561 / 453645298399 / 696708350333, cuentas Batch 124355679563 / 311141534073 / 324037294240, stage en nombres qa / stg / pro. `backend.tf` sale de trunk/ y pasa a cada ambiente (DEV conserva bucket y key). Build QA 19813 fallo en Sonar por la plantilla; corregido. |
+| 2026-11-13 | Build DEV 76524: **No changes**. El `backend.tf` por ambiente no movio el state de DEV. Listo para el PR a `qa`. |
+| 2026-11-13 | Criterios tecnicos de aceptacion de En Linea: [CRITERIOS-TECNICOS-LINEA.md](CRITERIOS-TECNICOS-LINEA.md) (CT-01 a CT-08). |
+| 2026-12-01 | IaC de la cuenta Batch escrita en `tf_rcncr_linea_ws5_btch_infra_chief` (rama `claude/happy-hypatia-hd4gkv`): permiso del bus, rol `redshift-bureau-copy`, regla y Step Function Upload Bureau (Data API: `sp_registrar_ctl_novedad` + `sp_cargar_novedad` por tabla). Los nombres cuadran con `redshift_bureau_role_arn` y `batch_account_id` de los 4 ambientes de este repo. Pendiente: cluster, base y usuario de Bureau. |
+| 2026-12-01 | Revisado `sp_novedades_exportar_7_tablas` (repo `A_RCNCR_LN_RDSHFT_PGM`, rama `claude/happy-einstein-k6okvc`): el archivo final sale como `7_tablas_finish000.json`. `ctl_final_name` cambiado en los 4 ambientes de este repo y del de la cuenta Batch. Pendiente de desplegar. |
+| 2026-12-01 | Radicados los 3 repos de Redshift **Bureau** para la logica del COPY (`A_RCNCR_LN_BR_RDSHFT_STRCT`, `_PGM`, `_DT`; BR = Bureau): ticket RITM5493961. Van aparte de los `A_RCNCR_LN_RDSHFT_*` porque esos despliegan en Redshift Reconocer (`dba_rncr_batch`). Pendiente: `application` de Bureau en el pipeline de base de datos. |
+| 2026-12-06 | Cuenta Batch DEV (651706752126), build 77939 (SLCOPRBA-2252, rama `feature/SLCOPRBA-2252-permiso-del-bus-y-el-rol-de-copy` de `TF_RCNCR_LINEA_WS5_BTCH_INFRA`): SUCCESS, 4 add. Creados el permiso del bus `default` para la 147 y el rol `BURoleFor-dev-651706752126-rcncr-ws5-redshift-bureau-copy` con su policy. Wiz sin hallazgos. Pendiente: asociar el rol al cluster Bureau y los datos del cluster para la regla y la Step Function. |
+| 2026-12-06 | Ticket RITM5556643: asociar `BURoleFor-dev-651706752126-rcncr-ws5-redshift-bureau-copy` al cluster Redshift Bureau de DEV y pedir cluster, base y usuario de carga (para activar la regla y la Step Function Upload Bureau). |
