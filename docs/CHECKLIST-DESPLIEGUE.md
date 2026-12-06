@@ -134,14 +134,14 @@ Cuentas Batch: DEV 651706752126, QA 124355679563, DEMO 311141534073, PDN
 |---|---|---|---|---|---|
 | 1 | Permiso del bus `default`: recibir eventos de la cuenta Reconocer | ✅ (77939) | 🟡 (a) | 🟡 (a) | 🟡 (a) |
 | 2 | Rol `-redshift-bureau-copy` (role chaining con `-redshift-copy-xacct`) | ✅ (77939) | 🟡 (a) | 🟡 (a) | 🟡 (a) |
-| 3 | Asociar `-redshift-bureau-copy` al cluster Bureau | ⏳ (b) | ⏳ (b) | ⏳ (b) | ⏳ (b) |
+| 3 | Asociar `-redshift-bureau-copy` al cluster Bureau | ⏳ (b) RITM5556643 | ⏳ (b) | ⏳ (b) | ⏳ (b) |
 | 4 | Regla `-upload-bureau-event` (`nov/*/7_tablas_finish000.json`) → Step Function Upload | ⏳ (c) | ⏳ (c) | ⏳ (c) | ⏳ (c) |
 | 5 | Step Function `-upload-bureau-sfn` (Data API: registrar CTL + cargar 7 tablas, 2 a la vez) y sus roles | ⏳ (c) | ⏳ (c) | ⏳ (c) | ⏳ (c) |
 | 6 | Procedimientos `sp_registrar_ctl_novedad` y `sp_cargar_novedad`, tablas de control y de llaves | ⏳ (d) | ⏳ (d) | ⏳ (d) | ⏳ (d) |
 | 7 | Usuario de base de datos para la carga | ⏳ (d) | ⏳ (d) | ⏳ (d) | ⏳ (d) |
 
 (a) En la rama; se crean apenas se despliegue el repo (no necesitan datos de Bureau). DEV: build 77939 (2026-12-06, SLCOPRBA-2252), 4 recursos creados, Wiz PASSED_BY_POLICY sin hallazgos.
-(b) Admin de Redshift Bureau, con ticket (igual que el rol UNLOAD en la 147).
+(b) Admin de Redshift Bureau, con ticket (igual que el rol UNLOAD en la 147). DEV: RITM5556643 (2026-12-06); en el mismo ticket se pidieron el cluster, la base y el usuario de carga.
 (c) Se crean al definir `redshift_cluster_identifier`, `redshift_database` y
 `redshift_db_user` en el tfvars del ambiente. PENDIENTE: esos tres datos.
 (d) Repos Redshift Bureau `A_RCNCR_LN_BR_RDSHFT_STRCT`, `_PGM` y `_DT` (RITM5493961, radicado 2026-12-01).
