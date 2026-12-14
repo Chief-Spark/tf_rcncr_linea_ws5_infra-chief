@@ -102,9 +102,11 @@ Terraform no fija `source_code_hash`.
   `POST /v1/microservicios/{operacion}`); el API Int no lo usa. Se asocia al API
   cuando se configura `recmicroservicios_function_name`. Hoy no esta asociado
   (el authorizer del API se borro el 2026-10-28; se crea solo con el API Ext).
-- Authorizer tipo **TOKEN**: recibe el header `Authorization` (JWT Okta) y debe
-  devolver una policy IAM (`Allow`/`Deny` sobre `execute-api:Invoke`). Cache de
-  resultado: 300 s.
+- Authorizer tipo **REQUEST** (identity source: header `Authorization`, JWT
+  Okta). Devuelve una policy IAM (`Allow`/`Deny` sobre `execute-api:Invoke`) del
+  `methodArn` exacto y el contexto de 6 campos para el backend. Sin cache
+  (TTL 0), porque la policy es por ruta. Handler `lambda_function.lambda_handler`
+  (override en tfvars; codigo en `src/lambdas/authorizer` del repo de codigo).
 - Sin variables de entorno de infraestructura; las de Okta (issuer, audience) se
   agregan en `var.lambdas.authorizer.environment_variables`.
 

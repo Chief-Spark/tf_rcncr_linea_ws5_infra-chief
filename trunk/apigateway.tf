@@ -112,12 +112,14 @@ resource "aws_api_gateway_client_certificate" "this" {
 resource "aws_api_gateway_authorizer" "okta" {
   count = local.apigw_ext_enabled ? 1 : 0
 
-  name                             = "${local.names.api}-authorizer"
-  rest_api_id                      = aws_api_gateway_rest_api.this[0].id
-  type                             = "TOKEN"
-  identity_source                  = "method.request.header.Authorization"
-  authorizer_uri                   = module.lambda["authorizer"].invoke_arn
-  authorizer_result_ttl_in_seconds = 300
+  name            = "${local.names.api}-authorizer"
+  rest_api_id     = aws_api_gateway_rest_api.this[0].id
+  type            = "REQUEST"
+  identity_source = "method.request.header.Authorization"
+  authorizer_uri  = module.lambda["authorizer"].invoke_arn
+  # El Authorizer devuelve la politica del methodArn exacto: sin cache, para que
+  # un token valido en una operacion no quede negado en otra.
+  authorizer_result_ttl_in_seconds = 0
 }
 
 # --- Rutas: /v1/sujetos/{tipo}/{numero}/reporte/{perfil} ---
