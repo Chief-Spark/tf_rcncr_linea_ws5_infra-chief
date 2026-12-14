@@ -46,6 +46,24 @@ s3_source_ip_exception     = false
 # }
 enable_lambdas = true
 
+# Lambda Authorizer (codigo en A_RCNCR_LN_ATHRZR, archivo principal
+# src/lambda_function.py segun el estandar DevSecOps de Lambdas).
+# OKTA SIMULADO mientras llegan el iss/aud reales de Okta para Reconocer: la
+# llave privada que firma los tokens de prueba NO esta en ningun repo. Al tener
+# Okta real: OKTA_ISSUER, OKTA_AUDIENCE, OKTA_JWKS_URL = "<issuer>/v1/keys" y
+# quitar OKTA_JWKS_JSON (la Lambda lo rechaza fuera de STAGE=dev).
+lambdas = {
+  authorizer = {
+    handler = "lambda_function.lambda_handler"
+    environment_variables = {
+      STAGE          = "dev"
+      OKTA_ISSUER    = "https://mock-okta.reconocer.dev/oauth2/default"
+      OKTA_AUDIENCE  = "api://reconocer-linea"
+      OKTA_JWKS_JSON = "{\"keys\":[{\"kty\":\"RSA\",\"alg\":\"RS256\",\"use\":\"sig\",\"kid\":\"mock-reconocer-dev-1\",\"n\":\"0-3C9U1fo0ocbmwHLSbEhL9AP6CotKK1lt-qmo_1FMWxv5v8FO9wIplPVpWx2U3bjWyseI7nCWwAdeb3MPYN-tcy7fHmPqp8n4B1yKYgoupMlbEAyPXSCKoiaVo2vJgMiMtYn7pN7joG7wF9I3ryjvgI5y9XJnRCwyoPGaHwWxRuQ64TQLeS6clLLbDd9on7245MjiVAwMLW82cgxqgt8RiovyJyG7PUK26von1jNHwRaK7xbQG__g8uFsas_aSNFWqAGsS_Oa4E_wOYLS6Nuh9Npq22a-Q5NF0JLg3L4-yzIuTcYAKsMwwOBFmzUvz_aLaM9zrGF7E80WnNC3aQ6w\",\"e\":\"AQAB\"}]}"
+    }
+  }
+}
+
 # null = fuera de VPC.
 # lambda_vpc_config = { security_group_ids = ["sg-..."], subnet_ids = ["subnet-...", "subnet-..."] }
 
