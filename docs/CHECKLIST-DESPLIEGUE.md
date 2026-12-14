@@ -48,7 +48,7 @@ Para actualizar despues de un build:
 | State (`backend.tf` del ambiente) | `dto-terraform-647096294147` | `dto-terraform-667397050561` | `dto-terraform-453645298399` | `dto-terraform-696708350333` |
 | Jenkins (`.jenkins.yml`) | ✅ | ✅ | ✅ | ✅ |
 | `terraform.tfvars` | ✅ | ✅ | ✅ | ✅ |
-| Ultimo build OK | 2026-10-28 (SLCOPRBA-1526) | — | — | — |
+| Ultimo build OK | 2026-11-13, 76524 (SLCOPRBA-1526) | — | — | — |
 
 ---
 
@@ -61,7 +61,7 @@ Para actualizar despues de un build:
 |---|---|---|---|---|---|---|---|
 | 1 | S3 Triggers_reconocer | Bucket `-triggers-reconocer-s3` (avisa a EventBridge) | `s3.tf` | ✅ | ⏳ | ⏳ | ⏳ |
 | 2 | S3 Upload_Staging | Bucket `-upload-staging-s3` | `s3.tf` | ✅ | ⏳ | ⏳ | ⏳ |
-| 3 | EventBridge Update | Regla `-upd-recmaster-event` (`nov/*/7_tablas_finish.json`) | `eventbridge.tf` | ✅ | ⏳ | ⏳ | ⏳ |
+| 3 | EventBridge Update | Regla `-upd-recmaster-event` (`nov/*/7_tablas_finish000.json`) | `eventbridge.tf` | 🟡 (12) | ⏳ | ⏳ | ⏳ |
 | 4 | Reenvio a cuenta Batch | Regla `-fwd-batch-event` → bus `default` de la cuenta Batch | `eventbridge.tf` | 🟡 (1) | ⏳ | ⏳ | ⏳ |
 | 5 | Step Function Update RecMaster | `-upd-recmaster-sfn` (FULL = S3 Import, DELTA = Glue) | `stepfunctions.tf` | 🟡 (2) | ⏳ | ⏳ | ⏳ |
 | 6 | Glue RecMas_Transform_and_Upload | Job `-recmas-transform-upload` + database `-recmaster-glue` | `glue.tf` | ✅ | ⏳ | ⏳ | ⏳ |
@@ -112,21 +112,39 @@ Notas DEV:
     cifrado anterior).
 11. Opcional: se crea cuando Operacion entregue la identidad AWS del Portal
     (`lotes_portal_principal_arns`).
+12. El archivo final real es `7_tablas_finish000.json`: lo escribe
+    `sp_novedades_exportar_7_tablas` con un UNLOAD de un solo archivo y Redshift
+    le agrega `000`. Cambio en la rama (`ctl_final_name`), pendiente de
+    desplegar: hoy la regla en AWS espera `7_tablas_finish.json` y no arrancaria.
 
 ---
 
 ## 4. IaC cuenta Batch (repo aparte)
 
-`TF_RCNCR_LINEA_WS5_BTCH_INFRA` (RITM5324186). **Repo radicado, aun sin
-codigo.**
+`TF_RCNCR_LINEA_WS5_BTCH_INFRA` (RITM5324186). **Codigo en la rama
+`claude/happy-hypatia-hd4gkv` del espejo en GitHub
+(`tf_rcncr_linea_ws5_btch_infra_chief`), pendiente de pasar a Bitbucket y
+desplegar.** Contrato de los procedimientos: `docs/CONTRATO-REDSHIFT-BUREAU.md`
+de ese repo.
+
+Cuentas Batch: DEV 651706752126, QA 124355679563, DEMO 311141534073, PDN
+324037294240.
 
 | # | Componente | DEV | QA | DEMO | PDN |
 |---|---|---|---|---|---|
-| 1 | Policy del bus `default`: recibir eventos de la cuenta Reconocer | ⏳ | ⏳ | ⏳ | ⏳ |
-| 2 | Regla EventBridge `7_tablas_finish.json` → Step Function Upload | ⏳ | ⏳ | ⏳ | ⏳ |
-| 3 | Step Function Upload (COPY a staging + FULL/MERGE en Bureau) | ⏳ | ⏳ | ⏳ | ⏳ |
-| 4 | Rol `-redshift-bureau-copy` asociado al cluster Bureau | ⏳ | ⏳ | ⏳ | ⏳ |
-| 5 | Rol de la Step Function Upload | ⏳ | ⏳ | ⏳ | ⏳ |
+| 1 | Permiso del bus `default`: recibir eventos de la cuenta Reconocer | ✅ (77939) | 🟡 (a) | 🟡 (a) | 🟡 (a) |
+| 2 | Rol `-redshift-bureau-copy` (role chaining con `-redshift-copy-xacct`) | ✅ (77939) | 🟡 (a) | 🟡 (a) | 🟡 (a) |
+| 3 | Asociar `-redshift-bureau-copy` al cluster Bureau | ⏳ (b) RITM5556643 | ⏳ (b) | ⏳ (b) | ⏳ (b) |
+| 4 | Regla `-upload-bureau-event` (`nov/*/7_tablas_finish000.json`) → Step Function Upload | ⏳ (c) | ⏳ (c) | ⏳ (c) | ⏳ (c) |
+| 5 | Step Function `-upload-bureau-sfn` (Data API: registrar CTL + cargar 7 tablas, 2 a la vez) y sus roles | ⏳ (c) | ⏳ (c) | ⏳ (c) | ⏳ (c) |
+| 6 | Procedimientos `sp_registrar_ctl_novedad` y `sp_cargar_novedad`, tablas de control y de llaves | ⏳ (d) | ⏳ (d) | ⏳ (d) | ⏳ (d) |
+| 7 | Usuario de base de datos para la carga | ⏳ (d) | ⏳ (d) | ⏳ (d) | ⏳ (d) |
+
+(a) En la rama; se crean apenas se despliegue el repo (no necesitan datos de Bureau). DEV: build 77939 (2026-12-06, SLCOPRBA-2252), 4 recursos creados, Wiz PASSED_BY_POLICY sin hallazgos.
+(b) Admin de Redshift Bureau, con ticket (igual que el rol UNLOAD en la 147). DEV: RITM5556643 (2026-12-06); en el mismo ticket se pidieron el cluster, la base y el usuario de carga.
+(c) Se crean al definir `redshift_cluster_identifier`, `redshift_database` y
+`redshift_db_user` en el tfvars del ambiente. PENDIENTE: esos tres datos.
+(d) Repos Redshift Bureau `A_RCNCR_LN_BR_RDSHFT_STRCT`, `_PGM` y `_DT` (RITM5493961, radicado 2026-12-01).
 
 ---
 
@@ -143,8 +161,11 @@ La IaC crea las Lambdas con un placeholder. El codigo real lo publica cada repo.
 | Por pedir | Lambda Facturacion (Python) | — | ⏳ | ⏳ | ⏳ | ⏳ |
 | Por pedir | Lambdas Lotes Parseo y Consolidar (Python) | — | ⏳ | ⏳ | ⏳ | ⏳ |
 | `A_RCNCR_LN_RDSHFT_STRCT` | Redshift estructuras (DDL): esquemas, tablas y tablas de staging ([guia](GUIA-UNLOAD-Y-CARGA.md)) | RITM5340235 | ⏳ | ⏳ | ⏳ | ⏳ |
-| `A_RCNCR_LN_RDSHFT_PGM` | Redshift programas: stored procedures del UNLOAD (Reconocer) y del COPY / MERGE (Bureau) ([guia](GUIA-UNLOAD-Y-CARGA.md)) | RITM5340235 | ⏳ | ⏳ | ⏳ | ⏳ |
+| `A_RCNCR_LN_RDSHFT_PGM` | Redshift programas: stored procedures del UNLOAD (Reconocer); el COPY / MERGE va en `A_RCNCR_LN_BR_RDSHFT_PGM` ([guia](GUIA-UNLOAD-Y-CARGA.md)) | RITM5340235 | ⏳ | ⏳ | ⏳ | ⏳ |
 | `A_RCNCR_LN_RDSHFT_DT` | Redshift datos (DML): parametros, catalogos y cargas iniciales ([guia](GUIA-UNLOAD-Y-CARGA.md)) | RITM5340235 | ⏳ | ⏳ | ⏳ | ⏳ |
+| `A_RCNCR_LN_BR_RDSHFT_STRCT` | Redshift Bureau: tablas de control y de llaves | RITM5493961 | ⏳ | ⏳ | ⏳ | ⏳ |
+| `A_RCNCR_LN_BR_RDSHFT_PGM` | Redshift Bureau: `sp_registrar_ctl_novedad` y `sp_cargar_novedad` | RITM5493961 | ⏳ | ⏳ | ⏳ | ⏳ |
+| `A_RCNCR_LN_BR_RDSHFT_DT` | Redshift Bureau: llaves por tabla | RITM5493961 | ⏳ | ⏳ | ⏳ | ⏳ |
 
 (a) El repo ya se corrigio a Python (antes LAMBDA-JAVA).
 
@@ -165,7 +186,7 @@ La IaC crea las Lambdas con un placeholder. El codigo real lo publica cada repo.
 | 9 | Permiso de `devsecops-sa-jenkins` para comentar en Jira (no bloquea) | Admin Jira | ⏳ | ⏳ | ⏳ | ⏳ |
 | 10 | Permiso de los pipelines de los 4 repos para publicar codigo (`lambda:UpdateFunctionCode`, `s3:PutObject` en `glue-scripts/`) | DevSecOps | ⏳ | ⏳ | ⏳ | ⏳ |
 | 11 | Validar con desarrollo el contrato de la Validation ([seccion 3.3](SOLICITUD-REPOS-DESARROLLO.md#33-a_rcncr_ln_vldtn--validation-python)) | Desarrollo | ⏳ | ⏳ | ⏳ | ⏳ |
-| 12 | Re-ejecutar el build y ver "No changes" (confirma que la IaC quedo estable) | IaC | ⏳ | ⏳ | ⏳ | ⏳ |
+| 12 | Re-ejecutar el build y ver "No changes" (confirma que la IaC quedo estable) | IaC | ✅ (76524) | ⏳ | ⏳ | ⏳ |
 | 13 | CMK de KMS: ver fila 22 de la seccion 3 | IaC | ➖ | ➖ | ➖ | ➖ |
 | 14 | SnapStart para RecLineaCloud: no aplica, ya no es Java | IaC | ➖ | ➖ | ➖ | ➖ |
 | 15 | AppID: corregir Sonar y Checkmarx de los repos (tickets 1 a 5) de 29197 (Procesos Especiales Batch) a 8519 (Reconocer Linea) | DevSecOps | ⏳ | ⏳ | ⏳ | ⏳ |
@@ -205,6 +226,7 @@ Solo se referencian. No llevan marca por ambiente.
 | 2026-10-28 | 75087 | SLCOPRBA-1526 | ❌ sin cambios | Plan correcto (2 add, 5 change, 0 destroy) pero fallo en el `plan` por el agente de Jenkins: una lectura quedo colgada 15 min y AWS rechazo la siguiente por `RequestTimeTooSkewed`. No se aplico nada; se relanza el build sin cambios |
 | 2026-10-28 | por confirmar (relanzamiento del 75087) | SLCOPRBA-1526 | ✅ | Plan 2 add, 5 change, 0 destroy. Creados: regla EventBridge `-lotes-event` y su destino a la SFN Lotes. Actualizados: SFN Lotes (ARN correctos de Parseo/Consolidar), SFN Update (`SseSpecification` con la CMK) y las policies de Parseo, Consolidar y SFN Lotes. Wiz: PASSED_BY_POLICY. **CMK, Lotes y Facturacion desplegados en DEV** |
 | 2026-10-28 | por confirmar | SLCOPRBA-1526 | ✅ | Plan 1 add, 80 change, 1 destroy (aplicado: 1 add, 75 change, 1 destroy). RecLineaCloud pasa a `python3.13` / `handler.lambda_handler`; tag `AppID` 29197 → 8519 en todos los recursos y en las tablas que etiqueta la SFN Update. El API se re-desplego (`yyhd67` → `oxqeon`, mismo contenido) porque el cambio de tags del API dejo la policy "known after apply" en el hash del deployment. Wiz: mismos avisos de siempre |
+| 2026-11-13 | 76524 | SLCOPRBA-1526 | ✅ sin cambios | **No changes** (0 add, 0 change, 0 destroy). Primer build con `backend.tf` en `develop/` (antes en trunk/): leyo el mismo state sin migrar. Confirma que DEV quedo estable. Wiz: PASSED_BY_POLICY |
 
 ### QA
 

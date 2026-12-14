@@ -268,7 +268,7 @@ variable "novedades_prefix" {
 variable "ctl_final_name" {
   description = "Archivo de control que se escribe al terminar las 7 tablas (<prefijo><run_id>/<nombre>). Es el unico que dispara los flujos."
   type        = string
-  default     = "7_tablas_finish.json"
+  default     = "7_tablas_finish000.json"
 }
 
 # --- Cuenta Procesos Batch (novedades hacia Redshift Bureau) ---

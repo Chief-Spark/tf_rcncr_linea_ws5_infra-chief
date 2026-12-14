@@ -89,7 +89,7 @@ redshift_bureau_role_arn = "arn:aws:iam::651706752126:role/BURoleFor-dev-6517067
 # El UNLOAD escribe <novedades_prefix><run_id>/data/<tabla>/ y al final
 # <novedades_prefix><run_id>/<ctl_final_name>, que dispara los dos flujos.
 novedades_prefix = "nov/"
-ctl_final_name   = "7_tablas_finish.json"
+ctl_final_name   = "7_tablas_finish000.json" # UNLOAD de un solo archivo: Redshift agrega 000
 # Cuenta Batch: recibe el mismo aviso en su EventBridge. Su bus debe permitir
 # events:PutEvents desde esta cuenta (resource policy en la cuenta Batch).
 batch_account_id     = "651706752126"
