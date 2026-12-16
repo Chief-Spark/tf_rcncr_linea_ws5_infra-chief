@@ -17,15 +17,18 @@
 #   Cualquier falla (o mas registros fallidos que el % tolerado): FALLIDO.
 #
 # Contrato con la tabla Metadata & Control (la crea otro proceso): llave
-# pk (S) + sk (S).
+# <pk> (S) + <sk> (S), nombres en var.dynamodb_metadata_control_keys.
 #   Lote:    pk = BATCH#<batch_id>, sk = ESTADO -> estado, s3_key, resultado...
 #   Puntero: pk = VERSION#GLOBAL,   sk = ACTIVA -> tabla_activa (lo escribe Validation)
 locals {
   lotes_enabled = var.enable_lotes ? 1 : 0
 
+  control_pk = var.dynamodb_metadata_control_keys.pk
+  control_sk = var.dynamodb_metadata_control_keys.sk
+
   control_key_lote = {
-    pk = { "S.$" = "States.Format('BATCH#{}', $.batch_id)" }
-    sk = { S = "ESTADO" }
+    (local.control_pk) = { "S.$" = "States.Format('BATCH#{}', $.batch_id)" }
+    (local.control_sk) = { S = "ESTADO" }
   }
 
   # Marca el estado del lote; extra agrega mas atributos al SET.
@@ -183,8 +186,8 @@ resource "aws_sfn_state_machine" "lotes" {
         Parameters = {
           TableName = var.dynamodb_metadata_control_table
           Key = {
-            pk = { S = "VERSION#GLOBAL" }
-            sk = { S = "ACTIVA" }
+            (local.control_pk) = { S = "VERSION#GLOBAL" }
+            (local.control_sk) = { S = "ACTIVA" }
           }
         }
         ResultSelector = { "tabla.$" = "$.Item.tabla_activa.S" }

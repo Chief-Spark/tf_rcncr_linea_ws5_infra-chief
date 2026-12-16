@@ -71,6 +71,23 @@ variable "dynamodb_metadata_control_table" {
   }
 }
 
+variable "dynamodb_metadata_control_keys" {
+  description = "Nombres de la llave de la tabla Metadata & Control tal como la creo el proceso de aprovisionamiento (DynamoDB distingue mayusculas). DEV: PK / SK."
+  type = object({
+    pk = string
+    sk = string
+  })
+  default = {
+    pk = "pk"
+    sk = "sk"
+  }
+
+  validation {
+    condition     = var.dynamodb_metadata_control_keys.pk != "" && var.dynamodb_metadata_control_keys.sk != "" && var.dynamodb_metadata_control_keys.pk != var.dynamodb_metadata_control_keys.sk
+    error_message = "dynamodb_metadata_control_keys: pk y sk son obligatorias y distintas."
+  }
+}
+
 variable "recmicroservicios_function_name" {
   description = "Nombre de la Lambda RecMicroservicios EXISTENTE (no se despliega aqui). Se usa para la ruta del API Ext y para que su rol pueda publicar en la cola de facturacion."
   type        = string

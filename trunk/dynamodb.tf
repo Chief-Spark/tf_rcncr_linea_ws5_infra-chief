@@ -16,6 +16,10 @@ locals {
   # Variables de entorno / argumentos solo con las tablas definidas.
   dynamodb_env = merge(
     var.dynamodb_reconocer_master_prefix != "" ? { TABLE_MASTER_PREFIX = var.dynamodb_reconocer_master_prefix } : {},
-    var.dynamodb_metadata_control_table != "" ? { TABLE_CONTROL = var.dynamodb_metadata_control_table } : {}
+    var.dynamodb_metadata_control_table != "" ? {
+      TABLE_CONTROL    = var.dynamodb_metadata_control_table
+      TABLE_CONTROL_PK = var.dynamodb_metadata_control_keys.pk
+      TABLE_CONTROL_SK = var.dynamodb_metadata_control_keys.sk
+    } : {}
   )
 }
