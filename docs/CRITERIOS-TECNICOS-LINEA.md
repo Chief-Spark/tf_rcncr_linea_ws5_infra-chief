@@ -35,7 +35,7 @@ evento recibido en la cuenta Batch.
 ## CT-02 · Carga FULL en DynamoDB
 
 **Criterio.** Con `tipo_carga = FULL`, el S3 Import crea una tabla nueva
-`reconocer_master_<run_id>` (llave `pk` + `sk`, cifrada con la CMK) con las
+`reconocer_master_<lote>_FULL` (lote del .val; sin lote, `reconocer_master_<run_id>`; llave `pk` + `sk`, cifrada con la CMK) con las
 filas de las 7 tablas. La Lambda Validation compara `ImportedItemCount` con la
 suma de `registros_esperados`:
 - si coincide, cambia el puntero en Metadata & Control

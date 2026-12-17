@@ -14,6 +14,11 @@
 # "tabla_anterior": "<nombre>"|null}. Solo se borra una tabla con el prefijo
 # de reconocer_master y distinta de la nueva.
 locals {
+  # Nombre de la tabla FULL: reconocer_master_<lote>_<tipo_carga> (lote del .val,
+  # que el exportador pone en el CTL). Sin lote (CTL viejo o corrida manual sin
+  # lote) cae al run_id. OJO: relanzar el MISMO lote choca con la tabla que ya
+  # existe (el import falla con ResourceInUse): cada FULL usa un lote nuevo.
+  sfn_tabla_lote  = "States.Format('${var.dynamodb_reconocer_master_prefix}{}_{}', $.lectura.manifiesto.lote, $.lectura.manifiesto.tipo_carga)"
   sfn_tabla_nueva = "States.Format('${var.dynamodb_reconocer_master_prefix}{}', $.lectura.manifiesto.run_id)"
 
   # Tags de la tabla que crea el S3 Import (el Import no acepta tags al crear).
@@ -86,6 +91,24 @@ resource "aws_sfn_state_machine" "updrecmaster" {
 
       # ---------------- FULL ----------------
       NombreTablaNueva = {
+        Type = "Choice",
+        Choices = [{
+          And = [
+            { Variable = "$.lectura.manifiesto.lote", IsPresent = true },
+            { Variable = "$.lectura.manifiesto.lote", IsString = true },
+            { Not = { Variable = "$.lectura.manifiesto.lote", StringEquals = "" } }
+          ],
+          Next = "NombreTablaPorLote"
+        }],
+        Default = "NombreTablaPorRunId"
+      },
+      NombreTablaPorLote = {
+        Type       = "Pass",
+        Parameters = { "nombre.$" = local.sfn_tabla_lote },
+        ResultPath = "$.tabla_nueva",
+        Next       = "ImportarTabla"
+      },
+      NombreTablaPorRunId = {
         Type       = "Pass",
         Parameters = { "nombre.$" = local.sfn_tabla_nueva },
         ResultPath = "$.tabla_nueva",
