@@ -33,7 +33,7 @@ locals {
 
   sfn_import_table_params = merge(
     {
-      "TableName.$" = local.sfn_tabla_nueva,
+      "TableName.$" = "$.tabla_nueva.nombre",
       AttributeDefinitions = [
         { AttributeName = "pk", AttributeType = "S" },
         { AttributeName = "sk", AttributeType = "S" }
