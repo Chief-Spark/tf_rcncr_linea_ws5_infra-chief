@@ -68,10 +68,29 @@ lambdas = {
   validation = {
     handler = "lambda_function.lambda_handler"
   }
+  # Validacion de identidad (pedido de Cris). Valores de PRUEBA (suscriptor
+  # 000001, NIT 900123456) y solo perfil RECLINEA_ESCENCIAL.
+  reclineacloud = {
+    environment_variables = {
+      VLDCN_ID_BASE_URL                = "https://y60hcr6u51-vpce-099b9bad5f18ee5a1.execute-api.us-east-1.amazonaws.com/dev"
+      RECLINEA_PORTAL_RESOURCE_CODE    = "LICO"
+      VLDCN_ID_EXISTENCE_POLICY_SOURCE = "{\"entitlements\":[{\"customer_nit\":\"*\",\"client_id\":\"portal:LICO\",\"profile\":\"RECLINEA_ESCENCIAL\",\"document_types\":{\"1\":{\"product\":\"HJ\",\"surname_mode\":\"optional\"},\"4\":{\"product\":\"HK\",\"surname_mode\":\"skip_match\"},\"6\":{\"product\":\"HK\",\"surname_mode\":\"skip_match\"}}}]}"
+      VLDCN_ID_SLA_CLAIMS_SOURCE       = "{\"default\":{\"suscriber\":\"000001\",\"executor_id_type\":\"2\",\"executor_id_number\":\"900123456\",\"required_lastname\":false,\"validate_lastname\":false,\"cost_center\":\"000001\",\"gear_id\":\"8519\",\"gear_name\":\"RECONOCER-LINEA\"},\"overrides\":[{\"customer_nit\":\"*\",\"client_id\":\"portal:LICO\",\"profile\":\"RECLINEA_ESCENCIAL\",\"products\":[\"HK\"],\"suscriber\":\"000001\",\"executor_id_type\":\"2\",\"executor_id_number\":\"900123456\",\"required_lastname\":true,\"validate_lastname\":false,\"cost_center\":\"000001\",\"gear_id\":\"8519\",\"gear_name\":\"RECONOCER-LINEA\"}]}"
+    }
+  }
 }
 
-# null = fuera de VPC.
-# lambda_vpc_config = { security_group_ids = ["sg-..."], subnet_ids = ["subnet-...", "subnet-..."] }
+# Solo RecLineaCloud va en VPC: la API de Validacion de identidad (vldcn-id,
+# Confluence CCH 599547027) es PRIVATE y resuelve a IP 10.28.243.x por el
+# VPCE vpce-099b9bad5f18ee5a1. Subnets y SG = los que ya usa en esta cuenta la
+# Lambda de facturacion de microservicios (tf_rcncr_cld_trrfrm/develop/locals.tf),
+# que sale a la red corporativa. Si RecLineaCloud pierde DynamoDB/SQS/S3 al
+# entrar a la VPC, la VPC no tiene endpoints ni NAT: comentar estas dos lineas.
+lambda_vpc_config = {
+  security_group_ids = ["sg-0888b1810122f420d"]
+  subnet_ids         = ["subnet-0222eda02ae15541c", "subnet-044af474ff09aa931", "subnet-00bd8e6b3b0dc6fa2"]
+}
+lambda_vpc_lambdas = ["reclineacloud"]
 
 # Bucket de salida de PDFs de RecLineaCloud (modo pdf_s3). Vacio = sin permiso.
 reclinea_output_bucket = ""

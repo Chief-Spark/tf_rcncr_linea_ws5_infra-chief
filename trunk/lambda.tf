@@ -130,7 +130,7 @@ module "lambda" {
   kms_key_arn                    = local.kms_key_arn
 
   tracing_config_mode               = "Active"
-  vpc_config                        = var.lambda_vpc_config
+  vpc_config                        = var.lambda_vpc_config != null && try(contains(var.lambda_vpc_lambdas, each.key), true) ? var.lambda_vpc_config : null
   cloudwatch_logs_retention_in_days = var.lambda_log_retention_days
   cloudwatch_logs_kms_key_arn       = local.kms_key_arn
 
