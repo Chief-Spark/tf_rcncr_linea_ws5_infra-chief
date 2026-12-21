@@ -86,15 +86,13 @@ lambdas = {
 # Lambda de facturacion de microservicios (tf_rcncr_cld_trrfrm/develop/locals.tf),
 # que sale a la red corporativa. Si RecLineaCloud pierde DynamoDB/SQS/S3 al
 # entrar a la VPC, la VPC no tiene endpoints ni NAT: comentar estas dos lineas.
-# EN PAUSA (21-dic): el SG sg-0888b1810122f420d solo deja salir TCP 444 a
-# 10.54.0.0/16 y el rol de Jenkins no puede crear SG (ec2:CreateSecurityGroup
-# denegado). Se reactiva cuando Infra Cloud entregue un SG con salida 443:
-# su id va en security_group_ids y lambda_vpc_id se deja vacio.
-# lambda_vpc_config = {
-#   security_group_ids = ["<sg-salida-443>"]
-#   subnet_ids         = ["subnet-0222eda02ae15541c", "subnet-044af474ff09aa931", "subnet-00bd8e6b3b0dc6fa2"]
-# }
-# lambda_vpc_lambdas = ["reclineacloud"]
+# SG entregado por Infra Cloud (RITM5694461): us-reconocermasters-dev-rclinea-cloud-dev-...
+# El rol de Jenkins no puede crear SG: lambda_vpc_id se deja vacio.
+lambda_vpc_config = {
+  security_group_ids = ["sg-0d4580d2246e92874"]
+  subnet_ids         = ["subnet-0222eda02ae15541c", "subnet-044af474ff09aa931", "subnet-00bd8e6b3b0dc6fa2"]
+}
+lambda_vpc_lambdas = ["reclineacloud"]
 
 # Bucket de salida de PDFs de RecLineaCloud (modo pdf_s3). Vacio = sin permiso.
 reclinea_output_bucket = ""
