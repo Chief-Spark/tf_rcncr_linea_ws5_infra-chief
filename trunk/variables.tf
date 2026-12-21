@@ -167,6 +167,12 @@ variable "lambda_vpc_config" {
   default = null
 }
 
+variable "lambda_vpc_lambdas" {
+  description = "Lambdas que van en VPC cuando lambda_vpc_config no es null. null = todas."
+  type        = list(string)
+  default     = null
+}
+
 variable "lambda_log_retention_days" {
   description = "Retencion de los log groups de las Lambdas."
   type        = number
