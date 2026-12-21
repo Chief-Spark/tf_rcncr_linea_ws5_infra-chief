@@ -1,5 +1,6 @@
 # API Gateway REST privado, con recursos nativos de Terraform.
 #   API Int -> RecLineaCloud      GET  /v1/sujetos/{tipo}/{numero}/reporte/{perfil}
+#                                 POST /v1/reporte (Portal: body metaExperian + detalle)
 #              Consumidor: Portal Reconocer. Sin authorizer: lo protege el API
 #              PRIVATE y la resource policy (solo entra por el VPC endpoint).
 #   API Ext -> RecMicroservicios  POST /v1/microservicios/{operacion}
@@ -198,6 +199,40 @@ resource "aws_api_gateway_integration" "reclinea" {
   timeout_milliseconds    = 29000
 }
 
+# --- Ruta del Portal: POST /v1/reporte ---
+# El codigo de RecLineaCloud (A_RCNCR_LN_RCLNCLD) solo trata como Portal un POST
+# con body y SIN parametros de ruta; el producto sale de metaExperian.conf. Un GET
+# sin authorizer lo rechaza. Sin authorizer: el API es PRIVATE y solo entra por
+# el VPC endpoint.
+resource "aws_api_gateway_resource" "reporte_portal" {
+  count = local.api_enabled ? 1 : 0
+
+  rest_api_id = aws_api_gateway_rest_api.this[0].id
+  parent_id   = aws_api_gateway_resource.v1[0].id
+  path_part   = "reporte"
+}
+
+resource "aws_api_gateway_method" "reclinea_portal" {
+  count = local.api_enabled ? 1 : 0
+
+  rest_api_id   = aws_api_gateway_rest_api.this[0].id
+  resource_id   = aws_api_gateway_resource.reporte_portal[0].id
+  http_method   = "POST"
+  authorization = "NONE"
+}
+
+resource "aws_api_gateway_integration" "reclinea_portal" {
+  count = local.api_enabled ? 1 : 0
+
+  rest_api_id             = aws_api_gateway_rest_api.this[0].id
+  resource_id             = aws_api_gateway_resource.reporte_portal[0].id
+  http_method             = aws_api_gateway_method.reclinea_portal[0].http_method
+  type                    = "AWS_PROXY"
+  integration_http_method = "POST"
+  uri                     = module.lambda["reclineacloud"].invoke_arn
+  timeout_milliseconds    = 29000
+}
+
 # --- Rutas: /v1/microservicios/{operacion} (solo con RecMicroservicios) ---
 resource "aws_api_gateway_resource" "microservicios" {
   count = local.apigw_ext_enabled ? 1 : 0
@@ -256,6 +291,9 @@ resource "aws_api_gateway_deployment" "this" {
       aws_api_gateway_resource.perfil[*].id,
       [for m in aws_api_gateway_method.reclinea : [m.id, m.authorization, m.request_parameters]],
       [for i in aws_api_gateway_integration.reclinea : [i.id, i.type, i.uri]],
+      aws_api_gateway_resource.reporte_portal[*].id,
+      [for m in aws_api_gateway_method.reclinea_portal : [m.id, m.authorization]],
+      [for i in aws_api_gateway_integration.reclinea_portal : [i.id, i.type, i.uri]],
       aws_api_gateway_resource.operacion[*].id,
       [for m in aws_api_gateway_method.microservicios : [m.id, m.authorization, m.request_parameters]],
       [for i in aws_api_gateway_integration.microservicios : [i.id, i.type, i.uri]],
@@ -270,6 +308,7 @@ resource "aws_api_gateway_deployment" "this" {
 
   depends_on = [
     aws_api_gateway_integration.reclinea,
+    aws_api_gateway_integration.reclinea_portal,
     aws_api_gateway_integration.microservicios,
     aws_api_gateway_rest_api_policy.this,
   ]
@@ -346,6 +385,16 @@ resource "aws_lambda_permission" "apigw_reclineacloud" {
   function_name = module.lambda["reclineacloud"].function_name
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_api_gateway_rest_api.this[0].execution_arn}/*/GET/v1/sujetos/*"
+}
+
+resource "aws_lambda_permission" "apigw_reclineacloud_portal" {
+  count = local.api_enabled ? 1 : 0
+
+  statement_id  = "AllowApiGatewayInvokePortal"
+  action        = "lambda:InvokeFunction"
+  function_name = module.lambda["reclineacloud"].function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_api_gateway_rest_api.this[0].execution_arn}/*/POST/v1/reporte"
 }
 
 # Agrega un statement a la resource policy de la Lambda existente RecMicroservicios.
