@@ -173,6 +173,12 @@ variable "lambda_vpc_lambdas" {
   default     = null
 }
 
+variable "lambda_vpc_id" {
+  description = "VPC de lambda_vpc_config. Si no es vacio se crea un SG propio con salida HTTPS (DynamoDB, SQS, S3, Validacion de identidad)."
+  type        = string
+  default     = ""
+}
+
 variable "lambda_log_retention_days" {
   description = "Retencion de los log groups de las Lambdas."
   type        = number

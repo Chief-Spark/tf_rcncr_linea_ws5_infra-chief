@@ -130,7 +130,7 @@ module "lambda" {
   kms_key_arn                    = local.kms_key_arn
 
   tracing_config_mode               = "Active"
-  vpc_config                        = var.lambda_vpc_config != null && try(contains(var.lambda_vpc_lambdas, each.key), true) ? var.lambda_vpc_config : null
+  vpc_config                        = var.lambda_vpc_config != null && try(contains(var.lambda_vpc_lambdas, each.key), true) ? local.lambda_vpc_config_efectiva : null
   cloudwatch_logs_retention_in_days = var.lambda_log_retention_days
   cloudwatch_logs_kms_key_arn       = local.kms_key_arn
 
@@ -146,4 +146,33 @@ resource "aws_lambda_event_source_mapping" "facturacion" {
   function_name    = module.lambda["facturacion"].arn
   batch_size       = 1
   enabled          = true
+}
+
+# SG propio de las Lambdas en VPC. El SG compartido de la cuenta
+# (onpremise-conection-sg) solo deja salir TCP 444 hacia 10.54.0.0/16 (RCT
+# on-prem): sin este SG la Lambda no alcanza DynamoDB, SQS, S3 ni la API
+# privada de Validacion de identidad (443).
+resource "aws_security_group" "lambda_vpc" {
+  count = var.lambda_vpc_id != "" ? 1 : 0
+
+  name        = "${local.name_prefix}-lambda-vpc-sg"
+  description = "Salida HTTPS de las Lambdas de Reconocer Linea"
+  vpc_id      = var.lambda_vpc_id
+
+  egress {
+    description = "HTTPS a servicios AWS y APIs privadas"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = local.default_tags
+}
+
+locals {
+  lambda_vpc_config_efectiva = var.lambda_vpc_config == null ? null : {
+    subnet_ids         = var.lambda_vpc_config.subnet_ids
+    security_group_ids = concat(var.lambda_vpc_config.security_group_ids, aws_security_group.lambda_vpc[*].id)
+  }
 }
