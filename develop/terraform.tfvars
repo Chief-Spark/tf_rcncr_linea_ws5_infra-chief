@@ -91,6 +91,7 @@ lambda_vpc_config = {
   subnet_ids         = ["subnet-0222eda02ae15541c", "subnet-044af474ff09aa931", "subnet-00bd8e6b3b0dc6fa2"]
 }
 lambda_vpc_lambdas = ["reclineacloud"]
+lambda_vpc_id      = "vpc-0b053eae22bae275e"
 
 # Bucket de salida de PDFs de RecLineaCloud (modo pdf_s3). Vacio = sin permiso.
 reclinea_output_bucket = ""
