@@ -63,17 +63,19 @@ locals {
       timeout                        = 10
       reserved_concurrent_executions = 5
     }
-    # Lotes: archivo de hasta 99 registros (a mediano plazo ~1.000).
+    # Lotes: archivo de hasta 99 registros (a mediano plazo ~1.000). Repos
+    # A_RCNCR_LN_PRS y A_RCNCR_LN_CNSLDR, estandar DevSecOps:
+    # src/lambdas/<x>/lambda_function.py -> lambda_function.lambda_handler.
     parseo = {
       runtime                        = "python3.13"
-      handler                        = "handler.lambda_handler"
+      handler                        = "lambda_function.lambda_handler"
       memory_size                    = 512
       timeout                        = 60
       reserved_concurrent_executions = 5
     }
     consolidar = {
       runtime                        = "python3.13"
-      handler                        = "handler.lambda_handler"
+      handler                        = "lambda_function.lambda_handler"
       memory_size                    = 1024
       timeout                        = 300
       reserved_concurrent_executions = 5

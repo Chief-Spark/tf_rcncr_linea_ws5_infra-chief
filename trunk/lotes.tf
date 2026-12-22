@@ -201,10 +201,18 @@ resource "aws_sfn_state_machine" "lotes" {
         ItemsPath                  = "$.parseo.registros"
         MaxConcurrency             = var.lotes_max_concurrency
         ToleratedFailurePercentage = var.lotes_tolerated_failure_percentage
+        # Evento PLANO, el que espera el modo pdf_s3 de RecLineaCloud
+        # (adapters/batch_event_mapper.py). Parseo emite SIEMPRE las cuatro
+        # llaves de cada registro (primerApellido en null si no viene): una
+        # ruta JSONPath a una llave ausente hace fallar el Map.
         ItemSelector = {
           "batch_id.$"              = "$.batch_id"
-          "registro_index.$"        = "$$.Map.Item.Index"
-          "registro.$"              = "$$.Map.Item.Value"
+          "index.$"                 = "$$.Map.Item.Index"
+          "request_id.$"            = "States.Format('{}-{}', $.batch_id, $$.Map.Item.Index)"
+          "tipoDocumento.$"         = "$$.Map.Item.Value.tipoDocumento"
+          "numeroDocumento.$"       = "$$.Map.Item.Value.numeroDocumento"
+          "primerApellido.$"        = "$$.Map.Item.Value.primerApellido"
+          "validarNombre.$"         = "$$.Map.Item.Value.validarNombre"
           "producto.$"              = "$.parseo.producto"
           "perfil.$"                = "$.parseo.perfil"
           "active_table_override.$" = "$.vigente.tabla"
