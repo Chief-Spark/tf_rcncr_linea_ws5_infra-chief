@@ -12,6 +12,28 @@ data "aws_iam_policy_document" "lambda_facturacion" {
     resources = [local.arns.sqs_facturacion]
   }
 
+  # Cola del Adaptador de Facturacion de CFT (otra cuenta). Su politica de cola
+  # debe permitir SendMessage a este rol.
+  dynamic "statement" {
+    for_each = var.facturacion_cft_queue_arn != "" ? [1] : []
+    content {
+      sid       = "SendCftAdapterQueue"
+      actions   = ["sqs:SendMessage", "sqs:GetQueueAttributes"]
+      resources = [var.facturacion_cft_queue_arn]
+    }
+  }
+
+  # CMK de la cola de CFT, si la cifra con llave propia (su politica de llave
+  # tambien debe permitir a este rol).
+  dynamic "statement" {
+    for_each = var.facturacion_cft_kms_key_arn != "" ? [1] : []
+    content {
+      sid       = "UseCftAdapterQueueKey"
+      actions   = ["kms:GenerateDataKey", "kms:Decrypt"]
+      resources = [var.facturacion_cft_kms_key_arn]
+    }
+  }
+
   # Solo si el API de facturacion electronica usa autenticacion IAM.
   dynamic "statement" {
     for_each = var.facturacion_api_execute_arn != "" ? [1] : []

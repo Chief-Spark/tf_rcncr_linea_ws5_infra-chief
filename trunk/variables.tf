@@ -216,6 +216,35 @@ variable "facturacion_api_execute_arn" {
   }
 }
 
+variable "facturacion_cft_queue_url" {
+  description = "URL de la cola SQS del Adaptador de Facturacion de CFT (otra cuenta). Llega a la Lambda como FACTURACION_CFT_QUEUE_URL. Vacio = la Lambda trabaja en modo seco."
+  type        = string
+  default     = ""
+}
+
+variable "facturacion_cft_queue_arn" {
+  description = "ARN de esa misma cola, para el permiso sqs:SendMessage del rol de la Lambda de Facturacion. Vacio = sin permiso."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.facturacion_cft_queue_arn == "" || can(regex("^arn:aws:sqs:[a-z0-9-]+:[0-9]{12}:.+$", var.facturacion_cft_queue_arn))
+    error_message = "facturacion_cft_queue_arn debe ser un ARN de SQS (arn:aws:sqs:<region>:<cuenta>:<cola>)."
+  }
+}
+
+variable "facturacion_cft_kms_key_arn" {
+  description = "ARN de la CMK que cifra la cola de CFT, si usa llave propia. Vacio = sin permiso KMS adicional."
+  type        = string
+  default     = ""
+}
+
+variable "facturacion_config" {
+  description = "JSON de configuracion de la Lambda de Facturacion (app_id, codigos de producto por perfil, sucursal, ciudad, oficina, tipo de transaccion). Llega como FACTURACION_CONFIG. Vacio = sin variable."
+  type        = string
+  default     = ""
+}
+
 variable "facturacion_visibility_timeout_seconds" {
   description = "Visibility timeout de la cola de facturacion (AWS recomienda >= 6 x timeout de la Lambda de Facturacion)."
   type        = number

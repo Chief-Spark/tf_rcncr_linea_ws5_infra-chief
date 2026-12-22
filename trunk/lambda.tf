@@ -105,7 +105,11 @@ locals {
       BUCKET_STAGING  = module.s3_staging.s3_bucket_id
       BUCKET_TRIGGERS = module.s3_triggers.s3_bucket_id
     })
-    facturacion = var.facturacion_api_url != "" ? { FACTURACION_API_URL = var.facturacion_api_url } : {}
+    facturacion = merge(
+      var.facturacion_api_url != "" ? { FACTURACION_API_URL = var.facturacion_api_url } : {},
+      var.facturacion_cft_queue_url != "" ? { FACTURACION_CFT_QUEUE_URL = var.facturacion_cft_queue_url } : {},
+      var.facturacion_config != "" ? { FACTURACION_CONFIG = var.facturacion_config } : {}
+    )
     parseo      = { BUCKET_LOTES = local.names.s3_lotes }
     consolidar  = { BUCKET_LOTES = local.names.s3_lotes }
   }

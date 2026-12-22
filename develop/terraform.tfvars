@@ -104,6 +104,15 @@ reclinea_output_bucket = ""
 facturacion_api_url         = ""
 facturacion_api_execute_arn = ""
 
+# Adaptador de Facturacion de CFT (Juan Lectamo / Fherney Silva): cola SQS en su
+# cuenta. PENDIENTE de CFT: URL y ARN de la cola de DEV, CMK si aplica, y que su
+# politica permita SendMessage a BURoleFor-dev-647096294147-rcncr-ws5-lmbd-facturacion.
+# Vacio = la Lambda arma el mensaje y no lo envia (modo seco).
+facturacion_cft_queue_url   = ""
+facturacion_cft_queue_arn   = ""
+facturacion_cft_kms_key_arn = ""
+facturacion_config          = ""
+
 # --- Validacion de identidad (API de otra cuenta AWS) ---
 # PENDIENTE: ARN del rol cross-account que entrega el dueno de Validacion de
 # identidad. Ese rol debe confiar en BURoleFor-dev-647096294147-rcncr-ws5-lmbd-reclineacloud.
