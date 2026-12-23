@@ -17,8 +17,8 @@ resource "aws_sqs_queue" "facturacion" {
   # 14 dias (maximo de SQS): sin CFT habilitado los consumos no deben vencer
   # en la cola antes de archivarse. Cambio en sitio, no reemplaza la cola.
   message_retention_seconds = 1209600
-  sqs_managed_sse_enabled     = local.kms_enabled ? null : true
-  kms_master_key_id           = local.kms_key_arn
+  sqs_managed_sse_enabled   = local.kms_enabled ? null : true
+  kms_master_key_id         = local.kms_key_arn
 
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.facturacion_dlq.arn
