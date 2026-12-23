@@ -8,8 +8,15 @@
 #               etiqueta la tabla -> Validation (cambia el puntero en Metadata &
 #               Control y devuelve la tabla anterior) -> espera -> borra la
 #               tabla anterior.
-#      DELTA -> Distributed Map: una rama por tabla -> Glue (upsert en la tabla
-#               vigente) -> Validation.
+#      DELTA -> lee una vez el puntero de Metadata & Control (sin tabla
+#               vigente no lanza ningun Glue) -> ordena los dominios por
+#               registros_esperados, de mayor a menor, y les pone la capacidad
+#               de var.sfn_dominios -> Distributed Map, sfn_max_concurrency a la
+#               vez: Glue (upsert en la tabla vigente) -> Validation. Con
+#               sfn_delta_dos_fases = true, antes valida los 7 sin escribir.
+#               Cada rama atrapa su error: un dominio que falla no corta a los
+#               demas, y al final se revisan todos.
+#      Nada de lo DELTA toca los estados FULL.
 # Contrato con Validation en FULL: responde {"estado": "OK"|"ERROR",
 # "tabla_anterior": "<nombre>"|null}. Solo se borra una tabla con el prefijo
 # de reconocer_master y distinta de la nueva.
@@ -50,6 +57,228 @@ locals {
       SseSpecification = { Enabled = true, SseType = "KMS", KmsMasterKeyId = local.kms_key_arn }
     } : {}
   )
+
+  # ---- Solo DELTA (los locals de arriba son del FULL y no cambian) ----
+  sfn_dominios_cfg = jsonencode(var.sfn_dominios)
+  sfn_dominio_defecto = jsonencode({
+    worker_type       = var.glue_job.worker_type
+    number_of_workers = var.glue_job.number_of_workers
+  })
+  # JSONata: a cada dominio del manifiesto le agrega su capacidad y los ordena
+  # por registros_esperados de mayor a menor (el que mas escribe arranca primero).
+  sfn_preparar_dominios = "{% ( $cfg := ${local.sfn_dominios_cfg}; $def := ${local.sfn_dominio_defecto}; $ds := $append([], $map($states.input.lectura.manifiesto.dominios, function($d) { $merge([$d, $exists($lookup($cfg, $d.nombre)) ? $lookup($cfg, $d.nombre) : $def, {'peso': $number($string($d.registros_esperados))}]) })); $merge([$states.input, {'dominios_preparados': $append([], $sort($ds, function($l, $r) { $l.peso < $r.peso }))}]) ) %}"
+
+  sfn_item_dominio = {
+    "run_id.$"     = "$.lectura.manifiesto.run_id",
+    "tipo_carga.$" = "$.lectura.manifiesto.tipo_carga",
+    "dominio.$"    = "$$.Map.Item.Value"
+  }
+
+  # Mismos argumentos que hoy recibe el Glue.
+  sfn_glue_args = {
+    "--run_id.$"              = "$.run_id",
+    "--tipo_carga.$"          = "$.tipo_carga",
+    "--dominio.$"             = "$.dominio.nombre",
+    "--s3_path.$"             = "$.dominio.s3_path",
+    "--registros_esperados.$" = "States.Format('{}', $.dominio.registros_esperados)"
+  }
+  # (jsondecode/jsonencode: un condicional entre objetos de forma distinta no tipa en Terraform)
+  sfn_glue_args_escribir = merge(local.sfn_glue_args, jsondecode(var.sfn_delta_dos_fases ? jsonencode({
+    "--modo"                  = "escribir",
+    "--wcu_objetivo"          = tostring(var.glue_wcu_objetivo),
+    "--particiones_escritura" = tostring(var.glue_particiones_escritura)
+  }) : "{}"))
+
+  sfn_glue_retry = [{
+    ErrorEquals     = ["Glue.ConcurrentRunsExceededException", "Glue.ThrottlingException"],
+    IntervalSeconds = 60,
+    MaxAttempts     = 3,
+    BackoffRate     = 2
+  }]
+  sfn_catch_dominio = [{
+    ErrorEquals = ["States.ALL"],
+    ResultPath  = "$.fallo",
+    Next        = "DominioConError"
+  }]
+  sfn_dominio_con_error = {
+    Type = "Pass",
+    Parameters = {
+      "dominio.$" = "$.dominio.nombre",
+      estado      = "ERROR",
+      "error.$"   = "$.fallo.Error",
+      "causa.$"   = "$.fallo.Cause"
+    },
+    End = true
+  }
+  sfn_glue_task = {
+    Type     = "Task",
+    Resource = "arn:aws:states:::glue:startJobRun.sync",
+    Parameters = {
+      JobName             = local.names.glue_transform,
+      "WorkerType.$"      = "$.dominio.worker_type",
+      "NumberOfWorkers.$" = "$.dominio.number_of_workers"
+    },
+    ResultPath = null,
+    Retry      = local.sfn_glue_retry,
+    Catch      = local.sfn_catch_dominio
+  }
+  sfn_map_comun = {
+    Type           = "Map",
+    ItemsPath      = "$.dominios_preparados",
+    MaxConcurrency = var.sfn_max_concurrency,
+    ItemSelector   = local.sfn_item_dominio
+  }
+  sfn_map_procesador = { Mode = "DISTRIBUTED", ExecutionType = "STANDARD" }
+
+  # Estados DELTA. El primero depende de si hay tabla de control declarada.
+  sfn_delta_inicio        = var.dynamodb_metadata_control_table != "" ? "LeerTablaVigente" : "PrepararDominios"
+  sfn_delta_tras_preparar = var.sfn_delta_dos_fases ? "ValidarDominios" : "EscribirDominios"
+
+  sfn_estados_puntero = jsondecode(var.dynamodb_metadata_control_table == "" ? "{}" : jsonencode({
+    LeerTablaVigente = {
+      Type     = "Task",
+      Resource = "arn:aws:states:::dynamodb:getItem",
+      Parameters = {
+        TableName = var.dynamodb_metadata_control_table,
+        Key = {
+          (var.dynamodb_metadata_control_keys.pk) = { S = "VERSION#GLOBAL" },
+          (var.dynamodb_metadata_control_keys.sk) = { S = "ACTIVA" }
+        },
+        ConsistentRead = true
+      },
+      ResultSelector = { "tabla_activa.$" = "$.Item.tabla_activa.S" },
+      ResultPath     = "$.vigente",
+      Retry = [{
+        ErrorEquals     = ["States.TaskFailed"],
+        IntervalSeconds = 2,
+        MaxAttempts     = 3,
+        BackoffRate     = 2
+      }],
+      Catch = [{ ErrorEquals = ["States.ALL"], ResultPath = "$.fallo_puntero", Next = "SinTablaVigente" }],
+      Next  = "HayTablaVigente"
+    },
+    HayTablaVigente = {
+      Type = "Choice",
+      Choices = [{
+        Variable      = "$.vigente.tabla_activa",
+        StringMatches = "${var.dynamodb_reconocer_master_prefix}*",
+        Next          = "PrepararDominios"
+      }],
+      Default = "SinTablaVigente"
+    },
+    SinTablaVigente = {
+      Type  = "Fail",
+      Error = "SinTablaVigente",
+      Cause = "Metadata & Control no tiene puntero VERSION#GLOBAL / ACTIVA hacia una tabla reconocer_master_*: falta una carga FULL. No se lanzo ningun Glue."
+    }
+  }))
+
+  sfn_estados_validar = jsondecode(!var.sfn_delta_dos_fases ? "{}" : jsonencode({
+    ValidarDominios = merge(local.sfn_map_comun, {
+      ItemProcessor = {
+        ProcessorConfig = local.sfn_map_procesador,
+        StartAt         = "ValidarDominio",
+        States = {
+          ValidarDominio = merge(local.sfn_glue_task, {
+            Parameters = merge(local.sfn_glue_task.Parameters, { Arguments = merge(local.sfn_glue_args, { "--modo" = "validar" }) }),
+            Next       = "DominioValidado"
+          }),
+          DominioValidado = {
+            Type       = "Pass",
+            Parameters = { "dominio.$" = "$.dominio.nombre", estado = "OK" },
+            End        = true
+          },
+          DominioConError = local.sfn_dominio_con_error
+        }
+      },
+      ResultPath = "$.validaciones",
+      Next       = "RevisarValidaciones"
+    }),
+    RevisarValidaciones = {
+      Type          = "Choice",
+      QueryLanguage = "JSONata",
+      Choices = [{
+        Condition = "{% $count($states.input.validaciones) = $count($states.input.dominios_preparados) and $count($states.input.validaciones[estado != 'OK']) = 0 %}",
+        Next      = "EscribirDominios"
+      }],
+      Default = "ValidacionDominios"
+    },
+    ValidacionDominios = {
+      Type  = "Fail",
+      Error = "ValidacionDominios",
+      Cause = "Uno o mas dominios no pasaron la validacion: no se escribio nada en DynamoDB."
+    }
+  }))
+
+  sfn_estados_delta = merge(local.sfn_estados_puntero, local.sfn_estados_validar, {
+    PrepararDominios = {
+      Type          = "Pass",
+      QueryLanguage = "JSONata",
+      Output        = local.sfn_preparar_dominios,
+      Next          = local.sfn_delta_tras_preparar
+    },
+    EscribirDominios = merge(local.sfn_map_comun, {
+      ItemProcessor = {
+        ProcessorConfig = local.sfn_map_procesador,
+        StartAt         = "EscribirDominio",
+        States = {
+          EscribirDominio = merge(local.sfn_glue_task, {
+            Parameters = merge(local.sfn_glue_task.Parameters, { Arguments = local.sfn_glue_args_escribir }),
+            Next       = "Validation"
+          }),
+          # Mismo payload de siempre para la Lambda Validation.
+          Validation = {
+            Type     = "Task",
+            Resource = "arn:aws:states:::lambda:invoke",
+            Parameters = {
+              FunctionName = local.arns.lambda_validation,
+              Payload = {
+                "run_id.$"     = "$.run_id",
+                "tipo_carga.$" = "$.tipo_carga",
+                dominio = {
+                  "nombre.$"              = "$.dominio.nombre",
+                  "s3_path.$"             = "$.dominio.s3_path",
+                  "registros_esperados.$" = "$.dominio.registros_esperados"
+                }
+              }
+            },
+            ResultSelector = { "resultado.$" = "$.Payload" },
+            ResultPath     = "$.validacion",
+            Retry          = local.sfn_lambda_retry,
+            Catch          = local.sfn_catch_dominio,
+            Next           = "DominioEscrito"
+          },
+          DominioEscrito = {
+            Type = "Pass",
+            Parameters = {
+              "dominio.$"    = "$.dominio.nombre",
+              estado         = "OK",
+              "validacion.$" = "$.validacion.resultado"
+            },
+            End = true
+          },
+          DominioConError = local.sfn_dominio_con_error
+        }
+      },
+      ResultPath = "$.escrituras",
+      Next       = "RevisarEscrituras"
+    }),
+    RevisarEscrituras = {
+      Type          = "Choice",
+      QueryLanguage = "JSONata",
+      Choices = [{
+        Condition = "{% $count($states.input.escrituras) = $count($states.input.dominios_preparados) and $count($states.input.escrituras[estado != 'OK' or ($exists(validacion.estado) and validacion.estado != 'OK')]) = 0 %}",
+        Next      = "FinDelta"
+      }],
+      Default = "EscrituraDominios"
+    },
+    EscrituraDominios = {
+      Type  = "Fail",
+      Error = "EscrituraDominios",
+      Cause = "Uno o mas dominios fallaron al escribir o en Validation. Los demas pudieron escribir: relanzar el run es seguro (cada escritura reemplaza el mismo pk + sk)."
+    },
+    FinDelta = { Type = "Succeed" }
+  })
 }
 
 resource "aws_cloudwatch_log_group" "sfn_updrecmaster" {
@@ -65,7 +294,8 @@ resource "aws_sfn_state_machine" "updrecmaster" {
   definition = jsonencode({
     Comment = "Actualiza reconocer_master a partir del CTL final publicado en Triggers_reconocer (FULL: S3 Import, DELTA: Glue)",
     StartAt = "LeerCtlFinal",
-    States = {
+    # Estados FULL (sin cambios) + estados DELTA (local.sfn_estados_delta).
+    States = merge({
       LeerCtlFinal = {
         Type     = "Task",
         Resource = "arn:aws:states:::aws-sdk:s3:getObject",
@@ -86,7 +316,7 @@ resource "aws_sfn_state_machine" "updrecmaster" {
           StringEquals = "FULL",
           Next         = "NombreTablaNueva"
         }],
-        Default = "ProcesarDominios"
+        Default = local.sfn_delta_inicio
       },
 
       # ---------------- FULL ----------------
@@ -256,58 +486,8 @@ resource "aws_sfn_state_machine" "updrecmaster" {
       },
       Fin = {
         Type = "Succeed"
-      },
-
-      # ---------------- DELTA ----------------
-      ProcesarDominios = {
-        Type           = "Map",
-        ItemsPath      = "$.lectura.manifiesto.dominios",
-        MaxConcurrency = var.sfn_max_concurrency,
-        ItemSelector = {
-          "run_id.$"     = "$.lectura.manifiesto.run_id",
-          "tipo_carga.$" = "$.lectura.manifiesto.tipo_carga",
-          "dominio.$"    = "$$.Map.Item.Value"
-        },
-        ItemProcessor = {
-          ProcessorConfig = {
-            Mode          = "DISTRIBUTED",
-            ExecutionType = "STANDARD"
-          },
-          StartAt = "TransformAndUpload",
-          States = {
-            TransformAndUpload = {
-              Type     = "Task",
-              Resource = "arn:aws:states:::glue:startJobRun.sync",
-              Parameters = {
-                JobName = local.names.glue_transform,
-                Arguments = {
-                  "--run_id.$"              = "$.run_id",
-                  "--tipo_carga.$"          = "$.tipo_carga",
-                  "--dominio.$"             = "$.dominio.nombre",
-                  "--s3_path.$"             = "$.dominio.s3_path",
-                  "--registros_esperados.$" = "States.Format('{}', $.dominio.registros_esperados)"
-                }
-              },
-              ResultPath = null,
-              Next       = "Validation"
-            },
-            Validation = {
-              Type     = "Task",
-              Resource = "arn:aws:states:::lambda:invoke",
-              Parameters = {
-                FunctionName = local.arns.lambda_validation,
-                "Payload.$"  = "$"
-              },
-              OutputPath = "$.Payload",
-              Retry      = local.sfn_lambda_retry,
-              End        = true
-            }
-          }
-        },
-        ResultPath = "$.resultados",
-        End        = true
       }
-    }
+    }, local.sfn_estados_delta)
   })
 
   logging_configuration {

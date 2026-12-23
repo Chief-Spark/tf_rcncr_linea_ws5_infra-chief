@@ -1,6 +1,8 @@
 # Rol del Glue Job RecMas_Transform_and_Upload: lee el Parquet publicado en
 # Triggers_reconocer, escribe el resultado validado en Upload_Staging y hace el
-# BatchWriteItem hacia Base_Online.
+# BatchWriteItem hacia Base_Online. Solo lo usa el DELTA. En ubicacion y
+# ubicacion agregada consulta (Query) los sk de la persona y borra (DeleteItem)
+# el item que cambio de orden.
 data "aws_iam_policy_document" "glue_assume_role" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -36,7 +38,7 @@ data "aws_iam_policy_document" "glue_transform" {
     for_each = local.has_master_table
     content {
       sid       = "WriteBaseOnline"
-      actions   = ["dynamodb:BatchWriteItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DescribeTable"]
+      actions   = ["dynamodb:BatchWriteItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query", "dynamodb:DescribeTable"]
       resources = [local.dynamodb_master_tables_arn]
     }
   }
