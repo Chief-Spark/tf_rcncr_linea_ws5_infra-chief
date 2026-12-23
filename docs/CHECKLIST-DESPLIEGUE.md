@@ -121,10 +121,8 @@ Notas DEV:
 
 ## 4. IaC cuenta Batch (repo aparte)
 
-`TF_RCNCR_LINEA_WS5_BTCH_INFRA` (RITM5324186). **Codigo en la rama
-`claude/happy-hypatia-hd4gkv` del espejo en GitHub
-(`tf_rcncr_linea_ws5_btch_infra_chief`), pendiente de pasar a Bitbucket y
-desplegar.** Contrato de los procedimientos: `docs/CONTRATO-REDSHIFT-BUREAU.md`
+`TF_RCNCR_LINEA_WS5_BTCH_INFRA` (RITM5324186). **Codigo en su propio
+repositorio de Bitbucket, rama feature de su subtarea.** Contrato de los procedimientos: `docs/CONTRATO-REDSHIFT-BUREAU.md`
 de ese repo.
 
 Cuentas Batch: DEV 651706752126, QA 124355679563, DEMO 311141534073, PDN
