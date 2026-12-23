@@ -25,6 +25,16 @@ data "aws_iam_policy_document" "lambda_microservicios" {
       resources = [local.dynamodb_metadata_control_arn]
     }
   }
+
+  # Invoca el normalizador de direcciones (solo si existe).
+  dynamic "statement" {
+    for_each = var.enable_normalizador ? [1] : []
+    content {
+      sid       = "InvokeNormalizador"
+      actions   = ["lambda:InvokeFunction"]
+      resources = ["arn:aws:lambda:${var.region}:${var.account_id}:function:${local.names.lambda_normalizador}"]
+    }
+  }
 }
 
 module "lambda_microservicios_role" {

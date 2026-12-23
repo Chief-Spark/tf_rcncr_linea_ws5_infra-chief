@@ -18,7 +18,8 @@ locals {
       parseo     = module.lambda_parseo_role[0].role_arn
       consolidar = module.lambda_consolidar_role[0].role_arn
     } : {},
-    var.enable_microservicios ? { microservicios = module.lambda_microservicios_role[0].role_arn } : {}
+    var.enable_microservicios ? { microservicios = module.lambda_microservicios_role[0].role_arn } : {},
+    var.enable_normalizador ? { normalizador = module.lambda_normalizador_role[0].role_arn } : {}
   )
 
   lambda_descriptions = {
@@ -29,6 +30,7 @@ locals {
     parseo         = "Lotes: lee y valida el archivo de entrada y devuelve sus registros"
     consolidar     = "Lotes: empaqueta los PDF del lote en un ZIP"
     microservicios = "RecMicroservicios: consumo del API Ext (DX/CK) sobre Reconocer Master"
+    normalizador   = "Normalizador de direcciones (JAR address-standardization de Batch, misma version)"
   }
 
   # Defaults por Lambda (sobreescribibles en var.lambdas). Todas en Python, como
@@ -90,6 +92,18 @@ locals {
       timeout                        = 29
       reserved_concurrent_executions = 20
     }
+    # Normalizador de direcciones: el MISMO JAR que usa Batch (repo stndrztn,
+    # SimpleAddressProcessor, Java puro, DIVIPOLA/DANE embebidos) para que la
+    # direccion normalizada en linea sea la misma que en Batch. ZIP y no imagen:
+    # el JAR pesa ~6 MB y no usa el modelo de datos de libpostal. El handler es
+    # PROVISIONAL hasta que exista el codigo (lo sobreescribe var.lambdas).
+    normalizador = {
+      runtime                        = "java21"
+      handler                        = "com.experian.reconocer.normalizador.Handler::handleRequest"
+      memory_size                    = 1024
+      timeout                        = 10
+      reserved_concurrent_executions = 20
+    }
   }
 
   lambda_config = {
@@ -123,7 +137,12 @@ locals {
     parseo     = { BUCKET_LOTES = local.names.s3_lotes }
     consolidar = { BUCKET_LOTES = local.names.s3_lotes }
     # TABLE_CONTROL, TABLE_CONTROL_PK/SK y TABLE_MASTER_PREFIX, por ambiente desde los tfvars.
-    microservicios = local.dynamodb_env
+    microservicios = merge(
+      local.dynamodb_env,
+      var.enable_normalizador ? { NORMALIZADOR_FUNCTION_NAME = local.names.lambda_normalizador } : {}
+    )
+    # Arranque en frio mas corto para una funcion pequena (sin SnapStart aun).
+    normalizador = { JAVA_TOOL_OPTIONS = "-XX:+TieredCompilation -XX:TieredStopAtLevel=1" }
   }
 }
 

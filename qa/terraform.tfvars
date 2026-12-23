@@ -100,8 +100,12 @@ validacion_identidad_role_arn = ""
 # Bucket RecMasterLotes, EventBridge, Step Function Lotes, Lambdas Parseo y
 # Consolidar. Archivos de input/ y output_*/ se borran a los 30 dias; RecLineaCloud
 # resuelve 5 registros a la vez; el lote falla con mas de 10 % de registros fallidos.
-enable_lotes                       = true
-enable_microservicios              = true
+enable_lotes          = true
+enable_microservicios = true
+# Normalizador de direcciones (JAR de Batch, Java 21, ZIP). Apagado hasta que
+# Cris confirme que RecMicroservicios lo usa; encenderlo antes del 31-dic si se
+# va a necesitar (crear la Lambda despues cae en TERRAFORM:112).
+enable_normalizador                = false
 lotes_retention_days               = 30
 lotes_max_concurrency              = 5
 lotes_tolerated_failure_percentage = 10

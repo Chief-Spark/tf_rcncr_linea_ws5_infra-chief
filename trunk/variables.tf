@@ -276,6 +276,12 @@ variable "enable_microservicios" {
   default     = false
 }
 
+variable "enable_normalizador" {
+  description = "Crea la Lambda normalizadora de direcciones (<prefix>-normalizador-lambda, Java 21, ZIP) con el JAR address-standardization de Batch, y da a RecMicroservicios permiso para invocarla. Apagada por defecto."
+  type        = bool
+  default     = false
+}
+
 variable "enable_lotes" {
   description = "Crea el flujo de Lotes: bucket RecMasterLotes, EventBridge, Step Function Lotes y Lambdas Parseo y Consolidar. Requiere dynamodb_metadata_control_table."
   type        = bool
