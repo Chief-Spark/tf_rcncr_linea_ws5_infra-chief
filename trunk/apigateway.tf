@@ -5,7 +5,8 @@
 #              PRIVATE y la resource policy (solo entra por el VPC endpoint).
 #   API Ext -> RecMicroservicios  POST /v1/microservicios/{operacion}
 #              Consumidor: Apigee. Con Lambda Authorizer (JWT Okta).
-#              (Lambda EXISTENTE, no se despliega aqui; ruta solo si se da su nombre)
+#              (la Lambda propia si enable_microservicios; si no, la existente
+#              de var.recmicroservicios_function_name; sin ninguna, no hay ruta)
 # Rutas tomadas del HLD.
 #
 # Por que no la libreria eits-tf-aws-api-gateway: sus "resources" solo admiten
@@ -18,8 +19,12 @@
 # el VPC endpoint e-Connect v3, resource policy que solo admite ese endpoint,
 # client certificate, rol de CloudWatch de la cuenta y un unico stage.
 locals {
-  api_enabled       = var.enable_lambdas
-  apigw_ext_enabled = local.api_enabled && var.recmicroservicios_function_name != ""
+  api_enabled = var.enable_lambdas
+  # Destino del API Ext: la Lambda RecMicroservicios que crea este repo
+  # (enable_microservicios) o, si no, la existente de var.recmicroservicios_function_name.
+  microservicios_propia     = var.enable_microservicios && var.enable_lambdas
+  apigw_ext_enabled         = local.api_enabled && (local.microservicios_propia || var.recmicroservicios_function_name != "")
+  microservicios_invoke_arn = local.microservicios_propia ? module.lambda["microservicios"].invoke_arn : try(data.aws_lambda_function.recmicroservicios[0].invoke_arn, "")
 }
 
 # Lo creado por la libreria en builds anteriores pasa a estos recursos sin
@@ -272,7 +277,7 @@ resource "aws_api_gateway_integration" "microservicios" {
   http_method             = aws_api_gateway_method.microservicios[0].http_method
   type                    = "AWS_PROXY"
   integration_http_method = "POST"
-  uri                     = data.aws_lambda_function.recmicroservicios[0].invoke_arn
+  uri                     = local.microservicios_invoke_arn
   timeout_milliseconds    = 29000
 }
 
@@ -403,7 +408,7 @@ resource "aws_lambda_permission" "apigw_recmicroservicios" {
 
   statement_id  = "AllowApiGatewayInvoke-${local.names.api}"
   action        = "lambda:InvokeFunction"
-  function_name = var.recmicroservicios_function_name
+  function_name = local.microservicios_propia ? module.lambda["microservicios"].function_name : var.recmicroservicios_function_name
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_api_gateway_rest_api.this[0].execution_arn}/*/POST/v1/microservicios/*"
 }
