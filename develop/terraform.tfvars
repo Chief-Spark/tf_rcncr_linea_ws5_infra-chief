@@ -68,6 +68,10 @@ lambdas = {
   validation = {
     handler = "lambda_function.lambda_handler"
   }
+  # Codigo real en A_RCNCR_LN_FCTRCN (src/lambdas/facturacion/lambda_function.py).
+  facturacion = {
+    handler = "lambda_function.lambda_handler"
+  }
   # Validacion de identidad (pedido de Cris). Valores de PRUEBA (suscriptor
   # 000001, NIT 900123456) y solo perfil RECLINEA_ESCENCIAL.
   reclineacloud = {
