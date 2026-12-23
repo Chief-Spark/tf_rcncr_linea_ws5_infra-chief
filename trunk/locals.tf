@@ -35,22 +35,23 @@ locals {
   #   eventbridge -> <prefix>-<name>-event
   #   api gateway -> <name>-api
   names = {
-    lambda_authorizer    = "${local.name_prefix}-authorizer-lambda"
-    lambda_reclineacloud = "${local.name_prefix}-reclineacloud-lambda"
-    lambda_validation    = "${local.name_prefix}-validation-lambda"
-    lambda_facturacion   = "${local.name_prefix}-facturacion-lambda"
-    lambda_parseo        = "${local.name_prefix}-parseo-lambda"
-    lambda_consolidar    = "${local.name_prefix}-consolidar-lambda"
-    sfn_lotes            = "${local.name_prefix}-lotes-sfn"
-    s3_lotes             = "${local.name_prefix}-recmasterlotes-s3"
-    glue_transform       = "${local.name_prefix}-recmas-transform-upload"
-    glue_log_group       = "/aws-glue/jobs/${local.name_prefix}-recmaster"
-    sfn_updrecmaster     = "${local.name_prefix}-upd-recmaster-sfn"
-    sqs_facturacion      = "${local.name_prefix}-facturacion.fifo"
-    sqs_facturacion_dlq  = "${local.name_prefix}-facturacion-dlq.fifo"
-    s3_triggers          = "${local.name_prefix}-triggers-reconocer-s3"
-    s3_staging           = "${local.name_prefix}-upload-staging-s3"
-    api                  = "${local.name_prefix}-reconocer-linea"
+    lambda_authorizer     = "${local.name_prefix}-authorizer-lambda"
+    lambda_reclineacloud  = "${local.name_prefix}-reclineacloud-lambda"
+    lambda_validation     = "${local.name_prefix}-validation-lambda"
+    lambda_facturacion    = "${local.name_prefix}-facturacion-lambda"
+    lambda_parseo         = "${local.name_prefix}-parseo-lambda"
+    lambda_consolidar     = "${local.name_prefix}-consolidar-lambda"
+    lambda_microservicios = "${local.name_prefix}-microservicios-lambda"
+    sfn_lotes             = "${local.name_prefix}-lotes-sfn"
+    s3_lotes              = "${local.name_prefix}-recmasterlotes-s3"
+    glue_transform        = "${local.name_prefix}-recmas-transform-upload"
+    glue_log_group        = "/aws-glue/jobs/${local.name_prefix}-recmaster"
+    sfn_updrecmaster      = "${local.name_prefix}-upd-recmaster-sfn"
+    sqs_facturacion       = "${local.name_prefix}-facturacion.fifo"
+    sqs_facturacion_dlq   = "${local.name_prefix}-facturacion-dlq.fifo"
+    s3_triggers           = "${local.name_prefix}-triggers-reconocer-s3"
+    s3_staging            = "${local.name_prefix}-upload-staging-s3"
+    api                   = "${local.name_prefix}-reconocer-linea"
   }
 
   lambda_names = merge(
@@ -63,7 +64,8 @@ locals {
     var.enable_lotes ? {
       parseo     = local.names.lambda_parseo
       consolidar = local.names.lambda_consolidar
-    } : {}
+    } : {},
+    var.enable_microservicios ? { microservicios = local.names.lambda_microservicios } : {}
   )
 
   arns = {

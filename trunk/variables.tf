@@ -270,6 +270,12 @@ variable "validacion_identidad_role_arn" {
 }
 
 # --- Lotes (Cargue de archivos) ---
+variable "enable_microservicios" {
+  description = "Crea la Lambda RecMicroservicios (<prefix>-microservicios-lambda, codigo en A_RCNCR_LN_MCRSRVCS) con su rol de lectura de Reconocer Master y Metadata & Control. Requiere dynamodb_metadata_control_table."
+  type        = bool
+  default     = false
+}
+
 variable "enable_lotes" {
   description = "Crea el flujo de Lotes: bucket RecMasterLotes, EventBridge, Step Function Lotes y Lambdas Parseo y Consolidar. Requiere dynamodb_metadata_control_table."
   type        = bool

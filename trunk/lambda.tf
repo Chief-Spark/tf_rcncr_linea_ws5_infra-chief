@@ -17,16 +17,18 @@ locals {
     var.enable_lotes ? {
       parseo     = module.lambda_parseo_role[0].role_arn
       consolidar = module.lambda_consolidar_role[0].role_arn
-    } : {}
+    } : {},
+    var.enable_microservicios ? { microservicios = module.lambda_microservicios_role[0].role_arn } : {}
   )
 
   lambda_descriptions = {
-    authorizer    = "Lambda Authorizer (Okta JWT) del API Reconocer Linea"
-    reclineacloud = "RecLineaCloud: consumo en linea de Reconocer Master"
-    validation    = "Validacion de integridad de la carga de Base_Online"
-    facturacion   = "Facturacion: lee la cola SQS y envia al API de facturacion electronica"
-    parseo        = "Lotes: lee y valida el archivo de entrada y devuelve sus registros"
-    consolidar    = "Lotes: empaqueta los PDF del lote en un ZIP"
+    authorizer     = "Lambda Authorizer (Okta JWT) del API Reconocer Linea"
+    reclineacloud  = "RecLineaCloud: consumo en linea de Reconocer Master"
+    validation     = "Validacion de integridad de la carga de Base_Online"
+    facturacion    = "Facturacion: lee la cola SQS y envia al API de facturacion electronica"
+    parseo         = "Lotes: lee y valida el archivo de entrada y devuelve sus registros"
+    consolidar     = "Lotes: empaqueta los PDF del lote en un ZIP"
+    microservicios = "RecMicroservicios: consumo del API Ext (DX/CK) sobre Reconocer Master"
   }
 
   # Defaults por Lambda (sobreescribibles en var.lambdas). Todas en Python, como
@@ -80,6 +82,14 @@ locals {
       timeout                        = 300
       reserved_concurrent_executions = 5
     }
+    # Repo A_RCNCR_LN_MCRSRVCS, estandar DevSecOps multiLambda.
+    microservicios = {
+      runtime                        = "python3.13"
+      handler                        = "lambda_function.lambda_handler"
+      memory_size                    = 1024
+      timeout                        = 29
+      reserved_concurrent_executions = 20
+    }
   }
 
   lambda_config = {
@@ -110,8 +120,10 @@ locals {
       var.facturacion_cft_queue_url != "" ? { FACTURACION_CFT_QUEUE_URL = var.facturacion_cft_queue_url } : {},
       var.facturacion_config != "" ? { FACTURACION_CONFIG = var.facturacion_config } : {}
     )
-    parseo      = { BUCKET_LOTES = local.names.s3_lotes }
-    consolidar  = { BUCKET_LOTES = local.names.s3_lotes }
+    parseo     = { BUCKET_LOTES = local.names.s3_lotes }
+    consolidar = { BUCKET_LOTES = local.names.s3_lotes }
+    # TABLE_CONTROL, TABLE_CONTROL_PK/SK y TABLE_MASTER_PREFIX, por ambiente desde los tfvars.
+    microservicios = local.dynamodb_env
   }
 }
 

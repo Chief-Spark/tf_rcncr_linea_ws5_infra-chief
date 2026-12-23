@@ -123,6 +123,7 @@ validacion_identidad_role_arn = ""
 # Consolidar. Archivos de input/ y output_*/ se borran a los 30 dias; RecLineaCloud
 # resuelve 5 registros a la vez; el lote falla con mas de 10 % de registros fallidos.
 enable_lotes                       = true
+enable_microservicios              = true
 lotes_retention_days               = 30
 lotes_max_concurrency              = 5
 lotes_tolerated_failure_percentage = 10
