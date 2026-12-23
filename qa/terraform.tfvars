@@ -135,3 +135,11 @@ batch_event_bus_name = "default"
 # Facturacion asincrona: en false los consumos esperan en la cola (14 dias).
 facturacion_consumo_habilitado = true
 facturacion_alarmas_sns_arn    = ""
+
+# Consolidado diario (Masivo Transaccional de RCT 3.0). La regla se crea apagada.
+# La cola fct-queue la crea el Golden Path Adaptador de Facturacion (DevX) en esta
+# cuenta: al tenerla, poner su URL y ARN. Vacio = el consolidado solo simula.
+facturacion_consolidado_habilitado = false
+facturacion_masivo_queue_url       = ""
+facturacion_masivo_queue_arn       = ""
+facturacion_masivo_kms_key_arn     = ""

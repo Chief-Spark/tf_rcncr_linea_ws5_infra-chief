@@ -246,9 +246,9 @@ variable "facturacion_config" {
 }
 
 variable "facturacion_visibility_timeout_seconds" {
-  description = "Visibility timeout de la cola de facturacion (AWS recomienda >= 6 x timeout de la Lambda de Facturacion)."
+  description = "Visibility timeout de la cola de facturacion (AWS recomienda >= 6 x timeout de la Lambda de Facturacion, hoy 120 s)."
   type        = number
-  default     = 60
+  default     = 720
 }
 
 variable "facturacion_max_receive_count" {
@@ -465,4 +465,40 @@ variable "facturacion_edad_maxima_segundos" {
   description = "Edad del mensaje mas viejo de la cola de facturacion a partir de la cual se alarma."
   type        = number
   default     = 3600
+}
+
+# --- Facturacion: consolidado diario (Masivo Transaccional de RCT 3.0) ---
+variable "facturacion_consolidado_habilitado" {
+  description = "Activa la regla diaria que invoca la Lambda de Facturacion con {\"consolidar\": {}}. La regla se crea siempre; en false queda DISABLED."
+  type        = bool
+  default     = false
+}
+
+variable "facturacion_consolidado_cron" {
+  description = "Expresion de la regla diaria, en UTC. Defecto 05:30 UTC = 00:30 en Colombia (consolida el dia anterior)."
+  type        = string
+  default     = "cron(30 5 * * ? *)"
+}
+
+variable "facturacion_masivo_queue_url" {
+  description = "URL de la cola {stage}-{cuenta}-{proyecto}-fct-queue del Golden Path Adaptador de Facturacion. Llega como FACTURACION_MASIVO_QUEUE_URL. Vacio = el consolidado solo simula."
+  type        = string
+  default     = ""
+}
+
+variable "facturacion_masivo_queue_arn" {
+  description = "ARN de esa misma cola, para el permiso sqs:SendMessage del rol de la Lambda de Facturacion. Vacio = sin permiso."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.facturacion_masivo_queue_arn == "" || can(regex("^arn:aws:sqs:[a-z0-9-]+:[0-9]{12}:.+$", var.facturacion_masivo_queue_arn))
+    error_message = "facturacion_masivo_queue_arn debe ser un ARN de SQS (arn:aws:sqs:<region>:<cuenta>:<cola>)."
+  }
+}
+
+variable "facturacion_masivo_kms_key_arn" {
+  description = "ARN de la CMK que cifra la cola fct-queue, si usa llave propia. Vacio = sin permiso KMS adicional."
+  type        = string
+  default     = ""
 }

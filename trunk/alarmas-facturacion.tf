@@ -37,3 +37,25 @@ resource "aws_cloudwatch_metric_alarm" "facturacion_atraso" {
 
   tags = local.default_tags
 }
+
+# El consolidado diario falla la invocacion si algun grupo no se pudo publicar
+# (queda FALLIDO y el siguiente reproceso lo reintenta).
+resource "aws_cloudwatch_metric_alarm" "facturacion_errores" {
+  count = var.enable_lambdas ? 1 : 0
+
+  alarm_name          = "${local.name_prefix}-facturacion-errores-alarm"
+  alarm_description   = "La Lambda de Facturacion fallo (consumo o consolidado diario): revisar el log y el resumen en facturacion/consolidados/."
+  namespace           = "AWS/Lambda"
+  metric_name         = "Errors"
+  dimensions          = { FunctionName = module.lambda["facturacion"].function_name }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = var.facturacion_alarmas_sns_arn != "" ? [var.facturacion_alarmas_sns_arn] : []
+  ok_actions          = var.facturacion_alarmas_sns_arn != "" ? [var.facturacion_alarmas_sns_arn] : []
+
+  tags = local.default_tags
+}

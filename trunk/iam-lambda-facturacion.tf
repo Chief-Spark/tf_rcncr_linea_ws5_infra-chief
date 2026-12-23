@@ -19,6 +19,13 @@ data "aws_iam_policy_document" "lambda_facturacion" {
     resources = ["${local.arns.s3_staging}/facturacion/pendientes/*"]
   }
 
+  # Resumen del consolidado diario (evidencia de lo enviado por dia).
+  statement {
+    sid       = "BillingSummaryObjects"
+    actions   = ["s3:PutObject"]
+    resources = ["${local.arns.s3_staging}/facturacion/consolidados/*"]
+  }
+
   statement {
     sid       = "ListPendingBilling"
     actions   = ["s3:ListBucket"]
@@ -64,6 +71,25 @@ data "aws_iam_policy_document" "lambda_facturacion" {
       sid       = "UseCftAdapterQueueKey"
       actions   = ["kms:GenerateDataKey", "kms:Decrypt"]
       resources = [var.facturacion_cft_kms_key_arn]
+    }
+  }
+
+  # Cola fct-queue del Golden Path Adaptador de Facturacion (misma cuenta).
+  dynamic "statement" {
+    for_each = var.facturacion_masivo_queue_arn != "" ? [1] : []
+    content {
+      sid       = "SendMasivoAdapterQueue"
+      actions   = ["sqs:SendMessage", "sqs:GetQueueAttributes"]
+      resources = [var.facturacion_masivo_queue_arn]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = var.facturacion_masivo_kms_key_arn != "" ? [1] : []
+    content {
+      sid       = "UseMasivoAdapterQueueKey"
+      actions   = ["kms:GenerateDataKey", "kms:Decrypt"]
+      resources = [var.facturacion_masivo_kms_key_arn]
     }
   }
 
