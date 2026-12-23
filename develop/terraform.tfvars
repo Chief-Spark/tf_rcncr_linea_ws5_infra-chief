@@ -68,6 +68,10 @@ lambdas = {
   validation = {
     handler = "lambda_function.lambda_handler"
   }
+  # Codigo real en A_RCNCR_LN_FCTRCN (src/lambdas/facturacion/lambda_function.py).
+  facturacion = {
+    handler = "lambda_function.lambda_handler"
+  }
   # Validacion de identidad (pedido de Cris). Valores de PRUEBA (suscriptor
   # 000001, NIT 900123456) y solo perfil RECLINEA_ESCENCIAL.
   reclineacloud = {
@@ -122,8 +126,12 @@ validacion_identidad_role_arn = ""
 # Bucket RecMasterLotes, EventBridge, Step Function Lotes, Lambdas Parseo y
 # Consolidar. Archivos de input/ y output_*/ se borran a los 30 dias; RecLineaCloud
 # resuelve 5 registros a la vez; el lote falla con mas de 10 % de registros fallidos.
-enable_lotes                       = true
-enable_microservicios              = true
+enable_lotes          = true
+enable_microservicios = true
+# Normalizador de direcciones (JAR de Batch, Java 21, ZIP). Apagado hasta que
+# Cris confirme que RecMicroservicios lo usa; encenderlo antes del 31-dic si se
+# va a necesitar (crear la Lambda despues cae en TERRAFORM:112).
+enable_normalizador                = false
 lotes_retention_days               = 30
 lotes_max_concurrency              = 5
 lotes_tolerated_failure_percentage = 10
@@ -149,3 +157,7 @@ ctl_final_name   = "7_tablas_finish000.json" # UNLOAD de un solo archivo: Redshi
 # events:PutEvents desde esta cuenta (resource policy en la cuenta Batch).
 batch_account_id     = "651706752126"
 batch_event_bus_name = "default"
+
+# Facturacion asincrona: en false los consumos esperan en la cola (14 dias).
+facturacion_consumo_habilitado = true
+facturacion_alarmas_sns_arn    = ""

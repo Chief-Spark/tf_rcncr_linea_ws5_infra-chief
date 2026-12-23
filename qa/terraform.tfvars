@@ -17,7 +17,10 @@ enable_create_role   = true
 dynamodb_reconocer_master_prefix = "reconocer_master_"
 # Metadata & Control (puntero a la tabla vigente): la crea otro proceso. No puede
 # empezar por el prefijo de arriba (la Step Function borra tablas con ese prefijo).
-dynamodb_metadata_control_table = "reconocer_metadata_control"
+# PENDIENTE (RITM a DynamoDB, como RITM5570564 en DEV): crear la tabla en QA.
+# Nombre por la nomenclatura corporativa; confirmar nombre y llaves al crearla.
+dynamodb_metadata_control_table = "eec-aws-us-corp-rcncr-ws5-qa-metadata_ctl"
+dynamodb_metadata_control_keys  = { pk = "PK", sk = "SK" }
 
 # Lambda RecMicroservicios existente: conecta la ruta del API Ext y permite que
 # su rol publique en la cola de facturacion. Vacio = sin ruta Ext ni permiso.
@@ -47,6 +50,29 @@ s3_source_ip_exception     = false
 # }
 enable_lambdas = true
 
+# Handlers del estandar DevSecOps multiLambda (src/lambdas/<x>/lambda_function.py).
+# RecLineaCloud sigue con handler.lambda_handler, como en DEV.
+# PENDIENTE (Arquitectura/Okta): issuer, audience y JWKS de Okta para QA. Con
+# valores vacios el Authorizer rechaza todo (fail closed); se llenan luego sin
+# recrear la Lambda.
+lambdas = {
+  authorizer = {
+    handler = "lambda_function.lambda_handler"
+    environment_variables = {
+      STAGE          = "qa"
+      OKTA_ISSUER    = ""
+      OKTA_AUDIENCE  = ""
+      OKTA_JWKS_JSON = ""
+    }
+  }
+  validation  = { handler = "lambda_function.lambda_handler" }
+  facturacion = { handler = "lambda_function.lambda_handler" }
+}
+
+# PENDIENTE (Infra Cloud, como RITM5694461 y RITM5695409 en DEV): SG propio de
+# RecLineaCloud en la VPC de QA, subnets y endpoints de DynamoDB/SQS/S3. Mientras
+# tanto RecLineaCloud queda fuera de VPC: alcanza DynamoDB pero no la API privada
+# de Validacion de identidad. Meterla luego en la VPC es un cambio, no una creacion.
 # null = fuera de VPC.
 # lambda_vpc_config = { security_group_ids = ["sg-..."], subnet_ids = ["subnet-...", "subnet-..."] }
 
@@ -59,6 +85,11 @@ reclinea_output_bucket = ""
 # autenticacion IAM, su ARN execute-api. Vacio = la Lambda se crea igual.
 facturacion_api_url         = ""
 facturacion_api_execute_arn = ""
+# PENDIENTE (CFT, Juan Lectamo): cola del Adaptador de Facturacion en QA.
+facturacion_cft_queue_url   = ""
+facturacion_cft_queue_arn   = ""
+facturacion_cft_kms_key_arn = ""
+facturacion_config          = ""
 
 # --- Validacion de identidad (API de otra cuenta AWS) ---
 # PENDIENTE: ARN del rol cross-account que entrega el dueno de Validacion de
@@ -69,7 +100,12 @@ validacion_identidad_role_arn = ""
 # Bucket RecMasterLotes, EventBridge, Step Function Lotes, Lambdas Parseo y
 # Consolidar. Archivos de input/ y output_*/ se borran a los 30 dias; RecLineaCloud
 # resuelve 5 registros a la vez; el lote falla con mas de 10 % de registros fallidos.
-enable_lotes                       = true
+enable_lotes          = true
+enable_microservicios = true
+# Normalizador de direcciones (JAR de Batch, Java 21, ZIP). Apagado hasta que
+# Cris confirme que RecMicroservicios lo usa; encenderlo antes del 31-dic si se
+# va a necesitar (crear la Lambda despues cae en TERRAFORM:112).
+enable_normalizador                = false
 lotes_retention_days               = 30
 lotes_max_concurrency              = 5
 lotes_tolerated_failure_percentage = 10
@@ -95,3 +131,7 @@ ctl_final_name   = "7_tablas_finish000.json" # UNLOAD de un solo archivo: Redshi
 # events:PutEvents desde esta cuenta (resource policy en la cuenta Batch).
 batch_account_id     = "124355679563"
 batch_event_bus_name = "default"
+
+# Facturacion asincrona: en false los consumos esperan en la cola (14 dias).
+facturacion_consumo_habilitado = true
+facturacion_alarmas_sns_arn    = ""

@@ -276,6 +276,12 @@ variable "enable_microservicios" {
   default     = false
 }
 
+variable "enable_normalizador" {
+  description = "Crea la Lambda normalizadora de direcciones (<prefix>-normalizador-lambda, Java 21, ZIP) con el JAR address-standardization de Batch, y da a RecMicroservicios permiso para invocarla. Apagada por defecto."
+  type        = bool
+  default     = false
+}
+
 variable "enable_lotes" {
   description = "Crea el flujo de Lotes: bucket RecMasterLotes, EventBridge, Step Function Lotes y Lambdas Parseo y Consolidar. Requiere dynamodb_metadata_control_table."
   type        = bool
@@ -441,4 +447,22 @@ variable "sfn_delete_wait_seconds" {
   description = "FULL: segundos de espera entre el cambio de puntero y el borrado de la tabla anterior."
   type        = number
   default     = 300
+}
+
+variable "facturacion_consumo_habilitado" {
+  description = "Habilita el disparo de la Lambda Facturacion desde la cola. En false los consumos esperan en la cola (retencion 14 dias)."
+  type        = bool
+  default     = true
+}
+
+variable "facturacion_alarmas_sns_arn" {
+  description = "Topic SNS que recibe las alarmas de facturacion (DLQ con mensajes, cola atrasada). Vacio = alarma sin notificacion."
+  type        = string
+  default     = ""
+}
+
+variable "facturacion_edad_maxima_segundos" {
+  description = "Edad del mensaje mas viejo de la cola de facturacion a partir de la cual se alarma."
+  type        = number
+  default     = 3600
 }

@@ -2,6 +2,13 @@
 # valida identidad (rol cross-account), publica el mensaje de facturacion (SQS
 # FIFO) y, en Lotes (modo pdf_s3), lee plantillas/ y escribe el PDF en output_raw/.
 data "aws_iam_policy_document" "lambda_reclineacloud" {
+  # Respaldo del consumo si la cola de facturacion no lo acepta.
+  statement {
+    sid       = "PendingBillingWrite"
+    actions   = ["s3:PutObject"]
+    resources = ["${local.arns.s3_staging}/facturacion/pendientes/*"]
+  }
+
   source_policy_documents = [
     data.aws_iam_policy_document.lambda_base["reclineacloud"].json,
     data.aws_iam_policy_document.kms_use.json

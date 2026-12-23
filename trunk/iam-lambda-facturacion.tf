@@ -12,6 +12,39 @@ data "aws_iam_policy_document" "lambda_facturacion" {
     resources = [local.arns.sqs_facturacion]
   }
 
+  # Consumos pendientes de cobro (sin CFT, o para reenvio).
+  statement {
+    sid       = "PendingBillingObjects"
+    actions   = ["s3:PutObject", "s3:GetObject"]
+    resources = ["${local.arns.s3_staging}/facturacion/pendientes/*"]
+  }
+
+  statement {
+    sid       = "ListPendingBilling"
+    actions   = ["s3:ListBucket"]
+    resources = [local.arns.s3_staging]
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = ["facturacion/pendientes/*"]
+    }
+  }
+
+  # Idempotencia por requestId: solo los items FACT#*.
+  dynamic "statement" {
+    for_each = local.has_control_table
+    content {
+      sid       = "BillingIdempotency"
+      actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
+      resources = [local.dynamodb_metadata_control_arn]
+      condition {
+        test     = "ForAllValues:StringLike"
+        variable = "dynamodb:LeadingKeys"
+        values   = ["FACT#*"]
+      }
+    }
+  }
+
   # Cola del Adaptador de Facturacion de CFT (otra cuenta). Su politica de cola
   # debe permitir SendMessage a este rol.
   dynamic "statement" {

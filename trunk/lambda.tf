@@ -18,7 +18,8 @@ locals {
       parseo     = module.lambda_parseo_role[0].role_arn
       consolidar = module.lambda_consolidar_role[0].role_arn
     } : {},
-    var.enable_microservicios ? { microservicios = module.lambda_microservicios_role[0].role_arn } : {}
+    var.enable_microservicios ? { microservicios = module.lambda_microservicios_role[0].role_arn } : {},
+    var.enable_normalizador ? { normalizador = module.lambda_normalizador_role[0].role_arn } : {}
   )
 
   lambda_descriptions = {
@@ -29,6 +30,7 @@ locals {
     parseo         = "Lotes: lee y valida el archivo de entrada y devuelve sus registros"
     consolidar     = "Lotes: empaqueta los PDF del lote en un ZIP"
     microservicios = "RecMicroservicios: consumo del API Ext (DX/CK) sobre Reconocer Master"
+    normalizador   = "Normalizador de direcciones (JAR address-standardization de Batch, misma version)"
   }
 
   # Defaults por Lambda (sobreescribibles en var.lambdas). Todas en Python, como
@@ -90,6 +92,18 @@ locals {
       timeout                        = 29
       reserved_concurrent_executions = 20
     }
+    # Normalizador de direcciones: el MISMO JAR que usa Batch (repo stndrztn,
+    # SimpleAddressProcessor, Java puro, DIVIPOLA/DANE embebidos) para que la
+    # direccion normalizada en linea sea la misma que en Batch. ZIP y no imagen:
+    # el JAR pesa ~6 MB y no usa el modelo de datos de libpostal. El handler es
+    # PROVISIONAL hasta que exista el codigo (lo sobreescribe var.lambdas).
+    normalizador = {
+      runtime                        = "java21"
+      handler                        = "com.experian.reconocer.normalizador.Handler::handleRequest"
+      memory_size                    = 1024
+      timeout                        = 10
+      reserved_concurrent_executions = 20
+    }
   }
 
   lambda_config = {
@@ -107,6 +121,8 @@ locals {
     reclineacloud = merge(
       local.dynamodb_env,
       { SQS_FACTURACION_URL = aws_sqs_queue.facturacion.url },
+      # Si la cola no acepta el consumo, RecLineaCloud lo deja aqui y entrega el reporte.
+      { FACTURACION_PENDIENTES_BUCKET = module.s3_staging.s3_bucket_id },
       var.reclinea_output_bucket != "" ? { OUTPUT_BUCKET = var.reclinea_output_bucket } : {},
       var.enable_lotes ? { BUCKET_LOTES = local.names.s3_lotes } : {},
       var.validacion_identidad_role_arn != "" ? { VALIDACION_IDENTIDAD_ROLE_ARN = var.validacion_identidad_role_arn } : {}
@@ -116,6 +132,14 @@ locals {
       BUCKET_TRIGGERS = module.s3_triggers.s3_bucket_id
     })
     facturacion = merge(
+      # Sin CFT habilitado, el consumo se archiva (no se borra) para reenviarlo.
+      { FACTURACION_PENDIENTES_BUCKET = module.s3_staging.s3_bucket_id },
+      # Idempotencia por requestId en Metadata & Control (item FACT#<requestId>).
+      var.dynamodb_metadata_control_table != "" ? {
+        FACTURACION_IDEMPOTENCIA_TABLE = var.dynamodb_metadata_control_table
+        FACTURACION_IDEMPOTENCIA_PK    = var.dynamodb_metadata_control_keys.pk
+        FACTURACION_IDEMPOTENCIA_SK    = var.dynamodb_metadata_control_keys.sk
+      } : {},
       var.facturacion_api_url != "" ? { FACTURACION_API_URL = var.facturacion_api_url } : {},
       var.facturacion_cft_queue_url != "" ? { FACTURACION_CFT_QUEUE_URL = var.facturacion_cft_queue_url } : {},
       var.facturacion_config != "" ? { FACTURACION_CONFIG = var.facturacion_config } : {}
@@ -123,7 +147,13 @@ locals {
     parseo     = { BUCKET_LOTES = local.names.s3_lotes }
     consolidar = { BUCKET_LOTES = local.names.s3_lotes }
     # TABLE_CONTROL, TABLE_CONTROL_PK/SK y TABLE_MASTER_PREFIX, por ambiente desde los tfvars.
-    microservicios = local.dynamodb_env
+    microservicios = merge(
+      local.dynamodb_env,
+      { SQS_FACTURACION_URL = aws_sqs_queue.facturacion.url },
+      var.enable_normalizador ? { NORMALIZADOR_FUNCTION_NAME = local.names.lambda_normalizador } : {}
+    )
+    # Arranque en frio mas corto para una funcion pequena (sin SnapStart aun).
+    normalizador = { JAVA_TOOL_OPTIONS = "-XX:+TieredCompilation -XX:TieredStopAtLevel=1" }
   }
 }
 
@@ -163,7 +193,8 @@ resource "aws_lambda_event_source_mapping" "facturacion" {
   event_source_arn = aws_sqs_queue.facturacion.arn
   function_name    = module.lambda["facturacion"].arn
   batch_size       = 1
-  enabled          = true
+  # Apagar deja los consumos esperando en la cola (14 dias) sin perder ninguno.
+  enabled = var.facturacion_consumo_habilitado
 }
 
 # SG propio de las Lambdas en VPC. El SG compartido de la cuenta

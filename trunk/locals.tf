@@ -42,6 +42,7 @@ locals {
     lambda_parseo         = "${local.name_prefix}-parseo-lambda"
     lambda_consolidar     = "${local.name_prefix}-consolidar-lambda"
     lambda_microservicios = "${local.name_prefix}-microservicios-lambda"
+    lambda_normalizador   = "${local.name_prefix}-normalizador-lambda"
     sfn_lotes             = "${local.name_prefix}-lotes-sfn"
     s3_lotes              = "${local.name_prefix}-recmasterlotes-s3"
     glue_transform        = "${local.name_prefix}-recmas-transform-upload"
@@ -65,7 +66,8 @@ locals {
       parseo     = local.names.lambda_parseo
       consolidar = local.names.lambda_consolidar
     } : {},
-    var.enable_microservicios ? { microservicios = local.names.lambda_microservicios } : {}
+    var.enable_microservicios ? { microservicios = local.names.lambda_microservicios } : {},
+    var.enable_normalizador ? { normalizador = local.names.lambda_normalizador } : {}
   )
 
   arns = {
