@@ -363,9 +363,66 @@ variable "glue_job" {
 
 # --- Step Functions ---
 variable "sfn_max_concurrency" {
-  description = "Ramas paralelas del Distributed Map (una por dominio; el HLD define 7)."
+  description = "Solo DELTA: dominios que corren a la vez en el Distributed Map. Tambien fija max_concurrent_runs del Glue Job, que solo usa el DELTA. Los 7 escriben en la misma tabla: mas ramas no terminan antes si la tabla ya esta al limite. El FULL (S3 Import) no lo usa."
   type        = number
-  default     = 7
+  default     = 3
+
+  validation {
+    condition     = var.sfn_max_concurrency >= 1 && var.sfn_max_concurrency <= 7 && floor(var.sfn_max_concurrency) == var.sfn_max_concurrency
+    error_message = "sfn_max_concurrency debe ser un entero entre 1 y 7."
+  }
+}
+
+variable "sfn_dominios" {
+  description = "Solo DELTA: capacidad del Glue Job por dominio (worker_type y number_of_workers en cada startJobRun). El ORDEN no sale de aqui: la Step Function ordena por registros_esperados del manifiesto, de mayor a menor. Un dominio que no este aqui usa la capacidad de var.glue_job."
+  type = map(object({
+    worker_type       = string
+    number_of_workers = number
+  }))
+  default = {
+    mat_info_movilidad           = { worker_type = "G.2X", number_of_workers = 3 }
+    mat_info_ubicacion           = { worker_type = "G.2X", number_of_workers = 3 }
+    mat_ubicacion_agregada       = { worker_type = "G.2X", number_of_workers = 3 }
+    mat_info_contactabilidad     = { worker_type = "G.1X", number_of_workers = 3 }
+    mat_info_actividad_economica = { worker_type = "G.1X", number_of_workers = 2 }
+    mat_info_punto_interes       = { worker_type = "G.1X", number_of_workers = 2 }
+    mat_info_basica              = { worker_type = "G.1X", number_of_workers = 2 }
+  }
+
+  validation {
+    condition = alltrue([for d in values(var.sfn_dominios) :
+      contains(["G.1X", "G.2X", "G.4X", "G.8X"], d.worker_type) && d.number_of_workers >= 2
+    ])
+    error_message = "En sfn_dominios: worker_type debe ser G.1X, G.2X, G.4X o G.8X y number_of_workers >= 2 (uno es el driver)."
+  }
+}
+
+variable "sfn_delta_dos_fases" {
+  description = "Solo DELTA: true = primero valida los 7 dominios (Glue --modo validar, no escribe) y solo si todos pasan escribe (--modo escribir). Requiere el script de Glue con --modo; mientras no lo tenga, dejar false (una sola fase: el Glue valida y escribe, como hoy)."
+  type        = bool
+  default     = false
+}
+
+variable "glue_wcu_objetivo" {
+  description = "Solo DELTA, escritura: escrituras por segundo que puede usar CADA job. 0 = sin limite (tabla on-demand). Solo se envia con sfn_delta_dos_fases = true."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.glue_wcu_objetivo >= 0 && floor(var.glue_wcu_objetivo) == var.glue_wcu_objetivo
+    error_message = "glue_wcu_objetivo debe ser un entero >= 0."
+  }
+}
+
+variable "glue_particiones_escritura" {
+  description = "Solo DELTA, escritura: tareas de Spark que escriben en DynamoDB. 0 = automatico. Solo se envia con sfn_delta_dos_fases = true."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.glue_particiones_escritura >= 0 && floor(var.glue_particiones_escritura) == var.glue_particiones_escritura
+    error_message = "glue_particiones_escritura debe ser un entero >= 0."
+  }
 }
 
 variable "sfn_import_poll_seconds" {

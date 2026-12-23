@@ -78,6 +78,17 @@ data "aws_iam_policy_document" "sfn_updrecmaster" {
     }
   }
 
+  # Solo DELTA: la Step Function lee una vez el puntero (VERSION#GLOBAL / ACTIVA)
+  # para no lanzar los Glue si no hay tabla vigente. El FULL no usa este permiso.
+  dynamic "statement" {
+    for_each = local.has_control_table
+    content {
+      sid       = "ReadControlPointer"
+      actions   = ["dynamodb:GetItem"]
+      resources = [local.dynamodb_metadata_control_arn]
+    }
+  }
+
   # Logs que escribe el S3 Import en CloudWatch.
   statement {
     sid = "ImportLogs"
