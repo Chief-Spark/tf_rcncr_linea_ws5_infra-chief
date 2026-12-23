@@ -157,3 +157,7 @@ ctl_final_name   = "7_tablas_finish000.json" # UNLOAD de un solo archivo: Redshi
 # events:PutEvents desde esta cuenta (resource policy en la cuenta Batch).
 batch_account_id     = "651706752126"
 batch_event_bus_name = "default"
+
+# Facturacion asincrona: en false los consumos esperan en la cola (14 dias).
+facturacion_consumo_habilitado = true
+facturacion_alarmas_sns_arn    = ""

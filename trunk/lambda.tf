@@ -121,6 +121,8 @@ locals {
     reclineacloud = merge(
       local.dynamodb_env,
       { SQS_FACTURACION_URL = aws_sqs_queue.facturacion.url },
+      # Si la cola no acepta el consumo, RecLineaCloud lo deja aqui y entrega el reporte.
+      { FACTURACION_PENDIENTES_BUCKET = module.s3_staging.s3_bucket_id },
       var.reclinea_output_bucket != "" ? { OUTPUT_BUCKET = var.reclinea_output_bucket } : {},
       var.enable_lotes ? { BUCKET_LOTES = local.names.s3_lotes } : {},
       var.validacion_identidad_role_arn != "" ? { VALIDACION_IDENTIDAD_ROLE_ARN = var.validacion_identidad_role_arn } : {}
@@ -130,6 +132,14 @@ locals {
       BUCKET_TRIGGERS = module.s3_triggers.s3_bucket_id
     })
     facturacion = merge(
+      # Sin CFT habilitado, el consumo se archiva (no se borra) para reenviarlo.
+      { FACTURACION_PENDIENTES_BUCKET = module.s3_staging.s3_bucket_id },
+      # Idempotencia por requestId en Metadata & Control (item FACT#<requestId>).
+      var.dynamodb_metadata_control_table != "" ? {
+        FACTURACION_IDEMPOTENCIA_TABLE = var.dynamodb_metadata_control_table
+        FACTURACION_IDEMPOTENCIA_PK    = var.dynamodb_metadata_control_keys.pk
+        FACTURACION_IDEMPOTENCIA_SK    = var.dynamodb_metadata_control_keys.sk
+      } : {},
       var.facturacion_api_url != "" ? { FACTURACION_API_URL = var.facturacion_api_url } : {},
       var.facturacion_cft_queue_url != "" ? { FACTURACION_CFT_QUEUE_URL = var.facturacion_cft_queue_url } : {},
       var.facturacion_config != "" ? { FACTURACION_CONFIG = var.facturacion_config } : {}
@@ -139,6 +149,7 @@ locals {
     # TABLE_CONTROL, TABLE_CONTROL_PK/SK y TABLE_MASTER_PREFIX, por ambiente desde los tfvars.
     microservicios = merge(
       local.dynamodb_env,
+      { SQS_FACTURACION_URL = aws_sqs_queue.facturacion.url },
       var.enable_normalizador ? { NORMALIZADOR_FUNCTION_NAME = local.names.lambda_normalizador } : {}
     )
     # Arranque en frio mas corto para una funcion pequena (sin SnapStart aun).
@@ -182,7 +193,8 @@ resource "aws_lambda_event_source_mapping" "facturacion" {
   event_source_arn = aws_sqs_queue.facturacion.arn
   function_name    = module.lambda["facturacion"].arn
   batch_size       = 1
-  enabled          = true
+  # Apagar deja los consumos esperando en la cola (14 dias) sin perder ninguno.
+  enabled = var.facturacion_consumo_habilitado
 }
 
 # SG propio de las Lambdas en VPC. El SG compartido de la cuenta

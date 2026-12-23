@@ -26,6 +26,13 @@ data "aws_iam_policy_document" "lambda_microservicios" {
     }
   }
 
+  # Publica el consumo facturable en la cola FIFO de facturacion.
+  statement {
+    sid       = "PublishBilling"
+    actions   = ["sqs:SendMessage", "sqs:GetQueueAttributes"]
+    resources = [local.arns.sqs_facturacion]
+  }
+
   # Invoca el normalizador de direcciones (solo si existe).
   dynamic "statement" {
     for_each = var.enable_normalizador ? [1] : []

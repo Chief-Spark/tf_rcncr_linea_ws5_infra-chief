@@ -448,3 +448,21 @@ variable "sfn_delete_wait_seconds" {
   type        = number
   default     = 300
 }
+
+variable "facturacion_consumo_habilitado" {
+  description = "Habilita el disparo de la Lambda Facturacion desde la cola. En false los consumos esperan en la cola (retencion 14 dias)."
+  type        = bool
+  default     = true
+}
+
+variable "facturacion_alarmas_sns_arn" {
+  description = "Topic SNS que recibe las alarmas de facturacion (DLQ con mensajes, cola atrasada). Vacio = alarma sin notificacion."
+  type        = string
+  default     = ""
+}
+
+variable "facturacion_edad_maxima_segundos" {
+  description = "Edad del mensaje mas viejo de la cola de facturacion a partir de la cual se alarma."
+  type        = number
+  default     = 3600
+}

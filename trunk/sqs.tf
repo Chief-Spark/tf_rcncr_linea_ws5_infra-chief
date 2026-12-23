@@ -14,6 +14,9 @@ resource "aws_sqs_queue" "facturacion" {
   fifo_queue                  = true
   content_based_deduplication = true
   visibility_timeout_seconds  = var.facturacion_visibility_timeout_seconds
+  # 14 dias (maximo de SQS): sin CFT habilitado los consumos no deben vencer
+  # en la cola antes de archivarse. Cambio en sitio, no reemplaza la cola.
+  message_retention_seconds = 1209600
   sqs_managed_sse_enabled     = local.kms_enabled ? null : true
   kms_master_key_id           = local.kms_key_arn
 
