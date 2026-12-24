@@ -76,8 +76,14 @@ lambdas = {
   # 000001, NIT 900123456) y solo perfil RECLINEA_ESCENCIAL.
   reclineacloud = {
     environment_variables = {
-      VLDCN_ID_BASE_URL                = "https://y60hcr6u51-vpce-099b9bad5f18ee5a1.execute-api.us-east-1.amazonaws.com/dev"
-      RECLINEA_PORTAL_RESOURCE_CODE    = "LICO"
+      VLDCN_ID_BASE_URL             = "https://y60hcr6u51-vpce-099b9bad5f18ee5a1.execute-api.us-east-1.amazonaws.com/dev"
+      RECLINEA_PORTAL_RESOURCE_CODE = "LICO"
+      # PRUEBA DE FACTURACION EN DEV: publica el consumo en la cola de facturacion
+      # con el catalogo de prueba (resultados cobrables solo para probar). Sin cola
+      # de CFT, la Lambda de Facturacion solo archiva en S3: no se cobra a nadie.
+      # Para apagar: quitar estas dos lineas.
+      RECLINEA_BILLING_MODE            = "sqs"
+      RECLINEA_PROFILE_CATALOG_PATH    = "/var/task/config/profile_catalog.dev_facturacion.json"
       VLDCN_ID_EXISTENCE_POLICY_SOURCE = "{\"entitlements\":[{\"customer_nit\":\"*\",\"client_id\":\"portal:LICO\",\"profile\":\"RECLINEA_ESCENCIAL\",\"document_types\":{\"1\":{\"product\":\"HJ\",\"surname_mode\":\"optional\"},\"4\":{\"product\":\"HK\",\"surname_mode\":\"skip_match\"},\"6\":{\"product\":\"HK\",\"surname_mode\":\"skip_match\"}}}]}"
       VLDCN_ID_SLA_CLAIMS_SOURCE       = "{\"default\":{\"suscriber\":\"000001\",\"executor_id_type\":\"2\",\"executor_id_number\":\"900123456\",\"required_lastname\":false,\"validate_lastname\":false,\"cost_center\":\"000001\",\"gear_id\":\"8519\",\"gear_name\":\"RECONOCER-LINEA\"},\"overrides\":[{\"customer_nit\":\"*\",\"client_id\":\"portal:LICO\",\"profile\":\"RECLINEA_ESCENCIAL\",\"products\":[\"HK\"],\"suscriber\":\"000001\",\"executor_id_type\":\"2\",\"executor_id_number\":\"900123456\",\"required_lastname\":true,\"validate_lastname\":false,\"cost_center\":\"000001\",\"gear_id\":\"8519\",\"gear_name\":\"RECONOCER-LINEA\"}]}"
     }
@@ -115,7 +121,10 @@ facturacion_api_execute_arn = ""
 facturacion_cft_queue_url   = ""
 facturacion_cft_queue_arn   = ""
 facturacion_cft_kms_key_arn = ""
-facturacion_config          = ""
+# PRUEBA EN DEV del consolidado diario (simulado: sin cola fct-queue no envia nada).
+# Valores de PRUEBA, no los de negocio: producto AQ, sucursal 000001 para el NIT de
+# prueba 900123456 y cobrables = los cuatro resultados que publica RecLineaCloud.
+facturacion_config = "{\"productos\":{\"RECLINEA_ESCENCIAL\":\"AQ\"},\"resultados_cobrables\":[\"contact_found\",\"official_sources_and_recognition\",\"official_sources_only\",\"no_contact\"],\"masivo\":{\"sucursales\":{\"900123456\":\"000001\"}}}"
 
 # --- Validacion de identidad (API de otra cuenta AWS) ---
 # PENDIENTE: ARN del rol cross-account que entrega el dueno de Validacion de
@@ -161,11 +170,17 @@ batch_event_bus_name = "default"
 # Facturacion asincrona: en false los consumos esperan en la cola (14 dias).
 facturacion_consumo_habilitado = true
 facturacion_alarmas_sns_arn    = ""
+# PRUEBA EN DEV: un consumo invalido llega a la DLQ en ~6 min (2 intentos x 180 s)
+# en vez de ~60 min. Debe seguir >= timeout de la Lambda de Facturacion (120 s).
+facturacion_visibility_timeout_seconds = 180
+facturacion_max_receive_count          = 2
 
 # Consolidado diario (Masivo Transaccional de RCT 3.0). La regla se crea apagada.
 # La cola fct-queue la crea el Golden Path Adaptador de Facturacion (DevX) en esta
 # cuenta: al tenerla, poner su URL y ARN. Vacio = el consolidado solo simula.
-facturacion_consolidado_habilitado = false
+# PRUEBA EN DEV: regla encendida (00:30 Colombia). Sin cola fct-queue solo simula y
+# deja el resumen en facturacion/consolidados/ del bucket de staging.
+facturacion_consolidado_habilitado = true
 facturacion_masivo_queue_url       = ""
 facturacion_masivo_queue_arn       = ""
 facturacion_masivo_kms_key_arn     = ""
