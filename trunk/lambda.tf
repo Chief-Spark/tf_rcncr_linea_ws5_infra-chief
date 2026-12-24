@@ -58,13 +58,14 @@ locals {
       timeout                        = 300
       reserved_concurrent_executions = 7
     }
-    # Un mensaje por invocacion (batch 1). timeout x 6 <= visibility timeout de la
-    # cola (60 s), como recomienda AWS para Lambdas que leen SQS.
+    # Un mensaje por invocacion (batch 1). El modo consolidado diario lee los
+    # consumos del dia en S3 y necesita mas tiempo: 120 s. timeout x 6 <= visibility
+    # timeout de la cola (720 s), como recomienda AWS para Lambdas que leen SQS.
     facturacion = {
       runtime                        = "python3.13"
       handler                        = "handler.lambda_handler"
-      memory_size                    = 256
-      timeout                        = 10
+      memory_size                    = 512
+      timeout                        = 120
       reserved_concurrent_executions = 5
     }
     # Lotes: archivo de hasta 99 registros (a mediano plazo ~1.000). Repos
@@ -142,6 +143,8 @@ locals {
       } : {},
       var.facturacion_api_url != "" ? { FACTURACION_API_URL = var.facturacion_api_url } : {},
       var.facturacion_cft_queue_url != "" ? { FACTURACION_CFT_QUEUE_URL = var.facturacion_cft_queue_url } : {},
+      # Cola fct-queue del Golden Path Adaptador de Facturacion (Masivo Transaccional).
+      var.facturacion_masivo_queue_url != "" ? { FACTURACION_MASIVO_QUEUE_URL = var.facturacion_masivo_queue_url } : {},
       var.facturacion_config != "" ? { FACTURACION_CONFIG = var.facturacion_config } : {}
     )
     parseo     = { BUCKET_LOTES = local.names.s3_lotes }
