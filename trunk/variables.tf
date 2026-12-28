@@ -34,6 +34,32 @@ variable "project" {
   type        = string
 }
 
+# --- Variables que exige el Golden Path Adaptador de Facturacion (DevX) ---
+# El archivo que genera el formulario en modo "Basica, proyecto existente"
+# (guia ESCCFT 513976999) usa stage, project_name, aws_region y tags, y
+# variables.tf solo se genera en proyecto nuevo. Ningun recurso de este stack
+# las lee: los nombres y tags propios salen de environment, project, region,
+# app_id y cost_string (locals.tf). Sus valores en cada tfvars repiten esos.
+variable "stage" {
+  description = "Stage de la cuenta (dev, qa, stg, pro). Igual a local.env_short."
+  type        = string
+}
+
+variable "project_name" {
+  description = "Nombre del proyecto para el Golden Path. Igual a var.project."
+  type        = string
+}
+
+variable "aws_region" {
+  description = "Region para el Golden Path. Igual a var.region."
+  type        = string
+}
+
+variable "tags" {
+  description = "Tags para el Golden Path. Iguales a local.default_tags en AppID, CostString, Environment y Project."
+  type        = map(string)
+}
+
 variable "enable_create_role" {
   description = "Toggle role creation in the eits-tf-aws-iam module."
   type        = bool
