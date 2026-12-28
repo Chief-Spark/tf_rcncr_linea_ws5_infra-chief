@@ -11,7 +11,8 @@ data "aws_iam_policy_document" "lambda_reclineacloud" {
 
   source_policy_documents = [
     data.aws_iam_policy_document.lambda_base["reclineacloud"].json,
-    data.aws_iam_policy_document.kms_use.json
+    data.aws_iam_policy_document.kms_use.json,
+    data.aws_iam_policy_document.kms_metadata_control.json
   ]
 
   dynamic "statement" {

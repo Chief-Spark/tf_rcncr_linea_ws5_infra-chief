@@ -88,6 +88,12 @@ variable "dynamodb_metadata_control_keys" {
   }
 }
 
+variable "dynamodb_metadata_control_kms_key_arn" {
+  description = "ARN de la CMK con que viene cifrada la tabla Metadata & Control (la crea un RITM, no Terraform). Da a los roles que la usan kms:Decrypt/Encrypt/GenerateDataKey via DynamoDB. Vacio = sin permiso extra (la tabla usa la CMK del stack o una llave de AWS)."
+  type        = string
+  default     = ""
+}
+
 variable "recmicroservicios_function_name" {
   description = "Nombre de la Lambda RecMicroservicios EXISTENTE (no se despliega aqui). Se usa para la ruta del API Ext y para que su rol pueda publicar en la cola de facturacion."
   type        = string

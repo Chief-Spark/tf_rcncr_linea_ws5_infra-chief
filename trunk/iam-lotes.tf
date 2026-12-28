@@ -28,7 +28,7 @@ module "evb_lotes_role" {
 
 # --- Step Function Lotes ---
 data "aws_iam_policy_document" "sfn_lotes" {
-  source_policy_documents = [data.aws_iam_policy_document.kms_use.json]
+  source_policy_documents = [data.aws_iam_policy_document.kms_use.json, data.aws_iam_policy_document.kms_metadata_control.json]
 
   statement {
     sid       = "InvokeLambdas"
@@ -198,7 +198,7 @@ data "aws_iam_policy_document" "portal_lotes_trust" {
 }
 
 data "aws_iam_policy_document" "portal_lotes" {
-  source_policy_documents = [data.aws_iam_policy_document.kms_use.json]
+  source_policy_documents = [data.aws_iam_policy_document.kms_use.json, data.aws_iam_policy_document.kms_metadata_control.json]
 
   statement {
     sid       = "UploadInput"

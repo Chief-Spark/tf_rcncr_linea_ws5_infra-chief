@@ -17,8 +17,9 @@ dynamodb_reconocer_master_prefix = "reconocer_master_"
 # Metadata & Control (puntero a la tabla vigente): la crea otro proceso. No puede
 # empezar por el prefijo de arriba (la Step Function borra tablas con ese prefijo).
 # Creada por RITM5570564 con la nomenclatura corporativa y llave PK / SK.
-dynamodb_metadata_control_table = "eec-aws-us-corp-rcncr-ws5-dev-metadata_ctl"
-dynamodb_metadata_control_keys  = { pk = "PK", sk = "SK" }
+dynamodb_metadata_control_table        = "eec-aws-us-corp-rcncr-ws5-dev-metadata_ctl"
+dynamodb_metadata_control_keys         = { pk = "PK", sk = "SK" }
+dynamodb_metadata_control_kms_key_arn = "arn:aws:kms:us-east-1:647096294147:key/a95211a4-6d4e-4a55-a022-6a6cbc0fc7da"
 
 # Lambda RecMicroservicios existente: conecta la ruta del API Ext y permite que
 # su rol publique en la cola de facturacion. Vacio = sin ruta Ext ni permiso.

@@ -78,3 +78,24 @@ data "aws_iam_policy_document" "kms_use" {
     }
   }
 }
+
+# CMK de la tabla Metadata & Control. La tabla la crea un RITM (no Terraform) y
+# viene cifrada con una llave administrada fuera de este repo; en DEV es
+# a95211a4, distinta de la CMK del stack. La politica de la LLAVE tambien debe
+# permitir a cada rol (RITM): este documento solo cubre el lado IAM. Vacio si la
+# variable no se define.
+data "aws_iam_policy_document" "kms_metadata_control" {
+  dynamic "statement" {
+    for_each = var.dynamodb_metadata_control_kms_key_arn != "" ? [1] : []
+    content {
+      sid       = "KmsMetadataControlViaDynamoDB"
+      actions   = ["kms:Decrypt", "kms:Encrypt", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:DescribeKey", "kms:CreateGrant"]
+      resources = [var.dynamodb_metadata_control_kms_key_arn]
+      condition {
+        test     = "StringEquals"
+        variable = "kms:ViaService"
+        values   = ["dynamodb.${var.region}.amazonaws.com"]
+      }
+    }
+  }
+}
