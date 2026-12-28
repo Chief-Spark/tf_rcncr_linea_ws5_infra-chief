@@ -7,7 +7,12 @@ global:
 # Cuentas Reconocer por ambiente: develop 647096294147, qa 667397050561,
 # demo 453645298399, production 696708350333 (state en dto-terraform-<cuenta>).
 develop:
+  before_build:
+    artifactoryDwnld:
+      origPattern: '/eits-sla-co-cft-golden-paths/splatam_ap_adptdr_fctrcn/1.2.0/*'
+      target: '.'
   before_deploy:
+
     cmd: cp -r trunk/* develop/
   after_build:
     sonarQubeScan:
@@ -21,7 +26,12 @@ develop:
       accountid: 647096294147
       tfVersion: 1.9.0
 qa:
+  before_build:
+    artifactoryDwnld:
+      origPattern: '/eits-sla-co-cft-golden-paths/splatam_ap_adptdr_fctrcn/1.2.0/*'
+      target: '.'
   before_deploy:
+
     cmd: cp -r trunk/* qa/
   after_build:
     sonarQubeScan:
@@ -35,14 +45,24 @@ qa:
       accountid: 667397050561
       tfVersion: 1.9.0
 demo:
+  before_build:
+    artifactoryDwnld:
+      origPattern: '/eits-sla-co-cft-golden-paths/splatam_ap_adptdr_fctrcn/1.2.0/*'
+      target: '.'
   before_deploy:
+
     cmd: cp -r trunk/* demo/
   deploy:
     terraform:
       accountid: 453645298399
       tfVersion: 1.9.0
 production:
+  before_build:
+    artifactoryDwnld:
+      origPattern: '/eits-sla-co-cft-golden-paths/splatam_ap_adptdr_fctrcn/1.2.0/*'
+      target: '.'
   before_deploy:
+
     cmd: cp -r trunk/* production/
   deploy:
     terraform:

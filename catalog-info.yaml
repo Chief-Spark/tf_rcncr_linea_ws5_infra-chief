@@ -1,0 +1,19 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: "reconocer-linea-adaptador-facturacion"
+  title: "reconocer-linea-adaptador-facturacion"
+  description: "Adaptador de facturación masiva (TypeFact 2) de Reconocer En Línea hacia RCT 3.0"
+  tags:
+    - splatam-cft
+    - golden-path
+    - terraform
+    - aws
+    - billing
+spec:
+  type: service
+  lifecycle: experimental
+  owner: 
+  dependsOn:
+    - component:splatam_tf_adptdr_fctrcn
+    - component:splatam_ap_adptdr_fctrcn

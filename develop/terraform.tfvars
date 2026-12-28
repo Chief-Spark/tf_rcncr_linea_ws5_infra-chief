@@ -196,3 +196,20 @@ facturacion_consolidado_habilitado = true
 facturacion_masivo_queue_url       = ""
 facturacion_masivo_queue_arn       = ""
 facturacion_masivo_kms_key_arn     = ""
+
+# SPLatam Golden Path Billing Adapter
+billing_lambda_permissions_boundary_arn = null
+billing_lambda_layer_arns               = []
+billing_log_level                       = "DEBUG"
+billing_vpc_config                      = {
+  security_group_ids = ["sg-0d4580d2246e92874"]
+  subnet_ids         = ["subnet-0222eda02ae15541c", "subnet-044af474ff09aa931", "subnet-00bd8e6b3b0dc6fa2"]
+}
+billing_lambda_environment_variables    = {
+  "MASIVE_TIMEOUT" = "25"
+  "RCT_TIMEOUT" = "10"
+  "VERIFY_TLS" = "false"
+  "CIDR_VPC" = "10.4.181.192/26"
+}
+billing_layer_zip                       = "../splatam-ap-adptdr-fctrcn_1.2.0.zip"
+billing_layer_version                   = "1.2.0"
