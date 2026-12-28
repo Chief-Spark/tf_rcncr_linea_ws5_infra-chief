@@ -11,6 +11,18 @@ permissions_boundary = "BUPolicyForBoundaryDTO"
 project              = "rcncr-ws5"
 enable_create_role   = true
 
+# Golden Path Adaptador de Facturacion: mismas cifras que arriba con los nombres
+# que exige el formulario de DevX (ningun recurso del stack las lee).
+stage        = "stg"
+project_name = "rcncr-ws5"
+aws_region   = "us-east-1"
+tags = {
+  AppID       = "8519"
+  CostString  = "1850.CO.600.402014"
+  Environment = "stg"
+  Project     = "rcncr-ws5"
+}
+
 # --- Tablas DynamoDB (NO se crean con Terraform; solo se dan permisos) ---
 # reconocer_master: en FULL la Step Function la crea con el S3 Import, una por
 # corrida: <prefijo><run_id> (ej. reconocer_master_20261022T053000Z_FULL).
