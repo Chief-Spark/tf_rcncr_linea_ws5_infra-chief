@@ -60,28 +60,38 @@ locals {
 
   # ---- Solo DELTA (los locals de arriba son del FULL y no cambian) ----
   sfn_dominios_cfg = jsonencode(var.sfn_dominios)
+  # Un dominio que no este en var.sfn_dominios usa la capacidad de var.glue_job
+  # y orden 99 (en un empate va de ultimo).
   sfn_dominio_defecto = jsonencode({
+    orden             = 99
     worker_type       = var.glue_job.worker_type
     number_of_workers = var.glue_job.number_of_workers
   })
   # JSONata: a cada dominio del manifiesto le agrega su capacidad y los ordena
   # por registros_esperados de mayor a menor (el que mas escribe arranca primero).
-  sfn_preparar_dominios = "{% ( $cfg := ${local.sfn_dominios_cfg}; $def := ${local.sfn_dominio_defecto}; $ds := $append([], $map($states.input.lectura.manifiesto.dominios, function($d) { $merge([$d, $exists($lookup($cfg, $d.nombre)) ? $lookup($cfg, $d.nombre) : $def, {'peso': $number($string($d.registros_esperados))}]) })); $merge([$states.input, {'dominios_preparados': $append([], $sort($ds, function($l, $r) { $l.peso < $r.peso }))}]) ) %}"
+  # Si dos empatan, va primero el de menor `orden` de var.sfn_dominios.
+  # El comparador de $sort devuelve true cuando $l debe ir DESPUES de $r.
+  sfn_preparar_dominios = "{% ( $cfg := ${local.sfn_dominios_cfg}; $def := ${local.sfn_dominio_defecto}; $ds := $append([], $map($states.input.lectura.manifiesto.dominios, function($d) { $merge([$d, $exists($lookup($cfg, $d.nombre)) ? $lookup($cfg, $d.nombre) : $def, {'peso': $number($string($d.registros_esperados))}]) })); $merge([$states.input, {'dominios_preparados': $append([], $sort($ds, function($l, $r) { $l.peso < $r.peso or ($l.peso = $r.peso and $l.orden > $r.orden) }))}]) ) %}"
 
-  sfn_item_dominio = {
+  # Con tabla de control, la tabla vigente se lee UNA vez (LeerTablaVigente) y
+  # viaja a los 7 Glue en --tabla_vigente: todos escriben en la misma tabla
+  # aunque el puntero cambie a mitad de la corrida. Sin tabla de control, el
+  # argumento no va y el Glue lee el puntero por su cuenta.
+  # (jsondecode/jsonencode: un condicional entre objetos de forma distinta no tipa en Terraform)
+  sfn_con_vigente = var.dynamodb_metadata_control_table != ""
+  sfn_item_dominio = merge({
     "run_id.$"     = "$.lectura.manifiesto.run_id",
     "tipo_carga.$" = "$.lectura.manifiesto.tipo_carga",
     "dominio.$"    = "$$.Map.Item.Value"
-  }
+  }, jsondecode(local.sfn_con_vigente ? jsonencode({ "tabla_vigente.$" = "$.vigente.tabla_activa" }) : "{}"))
 
-  # Mismos argumentos que hoy recibe el Glue.
-  sfn_glue_args = {
+  sfn_glue_args = merge({
     "--run_id.$"              = "$.run_id",
     "--tipo_carga.$"          = "$.tipo_carga",
     "--dominio.$"             = "$.dominio.nombre",
     "--s3_path.$"             = "$.dominio.s3_path",
     "--registros_esperados.$" = "States.Format('{}', $.dominio.registros_esperados)"
-  }
+  }, jsondecode(local.sfn_con_vigente ? jsonencode({ "--tabla_vigente.$" = "$.tabla_vigente" }) : "{}"))
   # (jsondecode/jsonencode: un condicional entre objetos de forma distinta no tipa en Terraform)
   sfn_glue_args_escribir = merge(local.sfn_glue_args, jsondecode(var.sfn_delta_dos_fases ? jsonencode({
     "--modo"                  = "escribir",

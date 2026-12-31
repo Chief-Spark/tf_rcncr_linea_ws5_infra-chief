@@ -412,31 +412,32 @@ variable "sfn_max_concurrency" {
 }
 
 variable "sfn_dominios" {
-  description = "Solo DELTA: capacidad del Glue Job por dominio (worker_type y number_of_workers en cada startJobRun). El ORDEN no sale de aqui: la Step Function ordena por registros_esperados del manifiesto, de mayor a menor. Un dominio que no este aqui usa la capacidad de var.glue_job."
+  description = "Solo DELTA: capacidad del Glue Job por dominio (worker_type y number_of_workers en cada startJobRun) y orden de desempate. La Step Function ordena por registros_esperados del manifiesto, de mayor a menor; `orden` (1 = primero) solo decide cuando dos dominios traen los mismos registros. Un dominio que no este aqui usa la capacidad de var.glue_job y orden 99."
   type = map(object({
+    orden             = number
     worker_type       = string
     number_of_workers = number
   }))
   default = {
-    mat_info_movilidad           = { worker_type = "G.2X", number_of_workers = 3 }
-    mat_info_ubicacion           = { worker_type = "G.2X", number_of_workers = 3 }
-    mat_ubicacion_agregada       = { worker_type = "G.2X", number_of_workers = 3 }
-    mat_info_contactabilidad     = { worker_type = "G.1X", number_of_workers = 3 }
-    mat_info_actividad_economica = { worker_type = "G.1X", number_of_workers = 2 }
-    mat_info_punto_interes       = { worker_type = "G.1X", number_of_workers = 2 }
-    mat_info_basica              = { worker_type = "G.1X", number_of_workers = 2 }
+    mat_info_movilidad           = { orden = 1, worker_type = "G.2X", number_of_workers = 3 }
+    mat_info_ubicacion           = { orden = 2, worker_type = "G.2X", number_of_workers = 3 }
+    mat_ubicacion_agregada       = { orden = 3, worker_type = "G.2X", number_of_workers = 3 }
+    mat_info_contactabilidad     = { orden = 4, worker_type = "G.1X", number_of_workers = 3 }
+    mat_info_actividad_economica = { orden = 5, worker_type = "G.1X", number_of_workers = 2 }
+    mat_info_punto_interes       = { orden = 6, worker_type = "G.1X", number_of_workers = 2 }
+    mat_info_basica              = { orden = 7, worker_type = "G.1X", number_of_workers = 2 }
   }
 
   validation {
     condition = alltrue([for d in values(var.sfn_dominios) :
-      contains(["G.1X", "G.2X", "G.4X", "G.8X"], d.worker_type) && d.number_of_workers >= 2
+      contains(["G.1X", "G.2X", "G.4X", "G.8X"], d.worker_type) && d.number_of_workers >= 2 && d.orden >= 1
     ])
-    error_message = "En sfn_dominios: worker_type debe ser G.1X, G.2X, G.4X o G.8X y number_of_workers >= 2 (uno es el driver)."
+    error_message = "En sfn_dominios: worker_type debe ser G.1X, G.2X, G.4X o G.8X; number_of_workers >= 2 (uno es el driver); orden >= 1."
   }
 }
 
 variable "sfn_delta_dos_fases" {
-  description = "Solo DELTA: true = primero valida los 7 dominios (Glue --modo validar, no escribe) y solo si todos pasan escribe (--modo escribir). Requiere el script de Glue con --modo; mientras no lo tenga, dejar false (una sola fase: el Glue valida y escribe, como hoy)."
+  description = "Solo DELTA: true = primero valida los 7 dominios (Glue --modo validar, no escribe) y solo si todos pasan escribe (--modo escribir). Requiere el script de Glue con --modo (rama 2363 desde el 24-dic). false = una sola fase: el Glue valida y escribe (--modo completo, su defecto)."
   type        = bool
   default     = false
 }
