@@ -196,3 +196,8 @@ facturacion_consolidado_habilitado = true
 facturacion_masivo_queue_url       = ""
 facturacion_masivo_queue_arn       = ""
 facturacion_masivo_kms_key_arn     = ""
+
+# DELTA en dos fases: primero valida los 7 dominios (Glue --modo validar, no
+# escribe) y solo si los 7 pasan escribe (--modo escribir). El script de Glue de
+# la rama 2363 ya trae --modo (commit del 24-dic, semi-paralelismo).
+sfn_delta_dos_fases = true
