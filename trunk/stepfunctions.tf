@@ -110,6 +110,13 @@ locals {
     ResultPath  = "$.fallo",
     Next        = "DominioConError"
   }]
+  # Step Functions exige nombres de estado UNICOS en toda la maquina, tambien
+  # dentro de los Map: la fase de validacion usa su propio estado de error.
+  sfn_catch_validacion = [{
+    ErrorEquals = ["States.ALL"],
+    ResultPath  = "$.fallo",
+    Next        = "ValidacionConError"
+  }]
   sfn_dominio_con_error = {
     Type = "Pass",
     Parameters = {
@@ -191,6 +198,7 @@ locals {
         States = {
           ValidarDominio = merge(local.sfn_glue_task, {
             Parameters = merge(local.sfn_glue_task.Parameters, { Arguments = merge(local.sfn_glue_args, { "--modo" = "validar" }) }),
+            Catch      = local.sfn_catch_validacion,
             Next       = "DominioValidado"
           }),
           DominioValidado = {
@@ -198,7 +206,7 @@ locals {
             Parameters = { "dominio.$" = "$.dominio.nombre", estado = "OK" },
             End        = true
           },
-          DominioConError = local.sfn_dominio_con_error
+          ValidacionConError = local.sfn_dominio_con_error
         }
       },
       ResultPath = "$.validaciones",
