@@ -442,6 +442,12 @@ variable "sfn_delta_dos_fases" {
   default     = false
 }
 
+variable "sfn_delta_reintentos" {
+  description = "Solo DELTA: true = registra cada intento en Metadata & Control (DELTA#<run_id> / INTENTO#nnn, una columna por dominio) y un reintento (ejecucion nueva a mano con la misma entrada) solo corre los dominios que no terminaron. Aborta si la tabla vigente cambio entre intentos, reinicia todo si cambio el contenido del CTL, no carga un run_id anterior al ultimo aplicado e impide dos ejecuciones del mismo run_id. Requiere tabla de control y sfn_delta_dos_fases = true; si falta alguna, no tiene efecto. El FULL no cambia."
+  type        = bool
+  default     = false
+}
+
 variable "glue_wcu_objetivo" {
   description = "Solo DELTA, escritura: escrituras por segundo que puede usar CADA job. 0 = sin limite (tabla on-demand). Solo se envia con sfn_delta_dos_fases = true."
   type        = number

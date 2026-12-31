@@ -312,7 +312,8 @@ resource "aws_sfn_state_machine" "updrecmaster" {
   definition = jsonencode({
     Comment = "Actualiza reconocer_master a partir del CTL final publicado en Triggers_reconocer (FULL: S3 Import, DELTA: Glue)",
     StartAt = "LeerCtlFinal",
-    # Estados FULL (sin cambios) + estados DELTA (local.sfn_estados_delta).
+    # Estados FULL (sin cambios) + estados DELTA (local.sfn_estados_delta, o con
+    # reintento por dominio si var.sfn_delta_reintentos: stepfunctions-delta-reintentos.tf).
     States = merge({
       LeerCtlFinal = {
         Type     = "Task",
@@ -505,7 +506,7 @@ resource "aws_sfn_state_machine" "updrecmaster" {
       Fin = {
         Type = "Succeed"
       }
-    }, local.sfn_estados_delta)
+    }, local.sfn_estados_delta_final)
   })
 
   logging_configuration {

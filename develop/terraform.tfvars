@@ -218,3 +218,8 @@ billing_layer_version                   = "1.2.0"
 # escribe) y solo si los 7 pasan escribe (--modo escribir). El script de Glue de
 # la rama 2363 ya trae --modo (commit del 24-dic, semi-paralelismo).
 sfn_delta_dos_fases = true
+
+# Reintento del DELTA por dominio (control en Metadata & Control, prefijo DELTA#).
+# El reintento se lanza a mano: ejecucion nueva de la Step Function con la misma
+# entrada. El FULL no cambia.
+sfn_delta_reintentos = true

@@ -89,6 +89,22 @@ data "aws_iam_policy_document" "sfn_updrecmaster" {
     }
   }
 
+  # Solo DELTA con reintentos: items de control DELTA#* (intentos, candado y
+  # ultimo aplicado). Nunca el puntero ni los items de Lotes o facturacion.
+  dynamic "statement" {
+    for_each = local.sfn_reintentos ? [1] : []
+    content {
+      sid       = "ControlIntentosDelta"
+      actions   = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]
+      resources = [local.dynamodb_metadata_control_arn]
+      condition {
+        test     = "ForAllValues:StringLike"
+        variable = "dynamodb:LeadingKeys"
+        values   = ["DELTA#*"]
+      }
+    }
+  }
+
   # Logs que escribe el S3 Import en CloudWatch.
   statement {
     sid = "ImportLogs"
